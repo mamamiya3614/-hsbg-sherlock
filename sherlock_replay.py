@@ -40,9 +40,11 @@ def _load_minion_catalog_ui():
             if c.get("kind") != "minion" or not cid or cid.endswith("_G"):
                 continue
             name_zh = c.get("name_zh") or c.get("name") or cid
+            name_en = c.get("name") or name_zh
             items.append({
                 "baseId": cid,
                 "name_zh": name_zh,
+                "name_en": name_en,
                 "tier": max(1, min(6, int(c.get("tier") or 1))),
                 "atk": int(c.get("atk") or 1),
                 "hp": int(c.get("hp") or 1),
@@ -79,10 +81,10 @@ def _score_result(r: dict) -> tuple:
 
 
 TECH_CARD_IDS = [
-    ("BG23_318", "火车王", "亡语：消灭击杀者"),
-    ("BG22_402", "螳螂妖", "烈毒 · 开战随机增益"),
-    ("BG25_016", "辛多雷(卸嘲讽)", "圣盾风怒 · 进击去嘲讽/复生/坚韧"),
-    ("BG_DAL_775", "炸弹人", "嘲讽 · 亡语全场打3"),
+    ("BG23_318", "火车王", "Leeroy", "亡语：消灭击杀者", "Deathrattle: Destroy the minion that killed this"),
+    ("BG22_402", "螳螂妖", "Mantid Queen", "烈毒 · 开战随机增益", "Venomous · Start of Combat random buffs"),
+    ("BG25_016", "辛多雷(卸嘲讽)", "Sin'dorei", "圣盾风怒 · 进击去嘲讽/复生/坚韧", "Divine Shield, Windfury · Strips Taunt/Reborn"),
+    ("BG_DAL_775", "炸弹人", "Tunnel Blaster", "嘲讽 · 亡语全场打3", "Taunt · Deathrattle: Deal 3 to all minions"),
 ]
 
 
@@ -98,15 +100,31 @@ class SherlockReplayService:
         from combat_sim import COMBAT_HERO_POWERS
         return list(COMBAT_HERO_POWERS)
 
+    def get_names_en(self) -> dict:
+        if not CARDS_JSON.exists():
+            return {}
+        try:
+            raw = json.loads(CARDS_JSON.read_text(encoding="utf-8"))
+            out = {}
+            for c in raw.get("cards", []):
+                cid = c.get("id", "")
+                if cid and c.get("name"):
+                    out[cid] = c["name"]
+            return out
+        except Exception:
+            return {}
+
     def get_tech_cards(self) -> list:
         out = []
-        for cid, short_label, tip in TECH_CARD_IDS:
+        for cid, short_label, short_en, tip, tip_en in TECH_CARD_IDS:
             it = self._by_id.get(cid)
             if it:
                 out.append({
                     **it,
                     "short_label": short_label,
+                    "short_label_en": short_en,
                     "tip": tip,
+                    "tip_en": tip_en,
                     "cardId": cid,
                     "type": "minion",
                     "golden": False,
@@ -120,7 +138,7 @@ class SherlockReplayService:
             if tier and it["tier"] != tier:
                 continue
             if q:
-                hay = f"{it['name_zh']} {it['baseId']} {' '.join(it['races'])}".lower()
+                hay = f"{it['name_zh']} {it.get('name_en','')} {it['baseId']} {' '.join(it['races'])}".lower()
                 if q not in hay:
                     continue
             out.append(it)

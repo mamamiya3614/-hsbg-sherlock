@@ -41,13 +41,13 @@ SUPPORTED_KW = {
 
 
 COMBAT_HERO_POWERS = [
-    {"id": "", "name_zh": "无技能（默认）", "tip": "不附加额外战斗技能"},
-    {"id": "TB_BaconShop_HP_069", "name_zh": "伊利丹 · 左膀右臂", "tip": "开战：最左与最右随从+2/+1并立即攻击"},
-    {"id": "BG20_HERO_282p", "name_zh": "塔姆辛 · 芳香护命匣", "tip": "开战：最低攻随从获亡语，将身材给其他随从"},
-    {"id": "BG22_HERO_305p", "name_zh": "奥妮克希亚 · 雏龙护主", "tip": "复仇(4)：召唤雏龙立即攻击并+1/+1"},
-    {"id": "TB_BaconShop_HP_107", "name_zh": "格雷布 · 老树新芽", "tip": "战斗中召唤的随从获得+1/+2和嘲讽"},
-    {"id": "CUSTOM_EVIL_TWIN_ATK", "name_zh": "邪恶双子 · 最高攻击复制", "tip": "开战：若场上有空位(<7)，召唤攻击力最高随从的完全复制"},
-    {"id": "CUSTOM_EVIL_TWIN_HP", "name_zh": "邪恶双子 · 最高生命复制", "tip": "开战：若场上有空位(<7)，召唤生命值最高随从的完全复制"},
+    {"id": "", "name_zh": "无技能（默认）", "name_en": "No Power (Default)", "tip": "不附加额外战斗技能", "tip_en": "No extra combat hero power"},
+    {"id": "TB_BaconShop_HP_069", "name_zh": "伊利丹 · 左膀右臂", "name_en": "Illidan · Wingmen", "tip": "开战：最左与最右随从+2/+1并立即攻击", "tip_en": "Start of Combat: Left/right-most minions gain +2/+1 and attack immediately"},
+    {"id": "BG20_HERO_282p", "name_zh": "塔姆辛 · 芳香护命匣", "name_en": "Tamsin · Fragrant Phylactery", "tip": "开战：最低攻随从获亡语，将身材给其他随从", "tip_en": "Start of Combat: Lowest-ATK minion gets DR giving its stats to others"},
+    {"id": "BG22_HERO_305p", "name_zh": "奥妮克希亚 · 雏龙护主", "name_en": "Onyxia · Broodmother", "tip": "复仇(4)：召唤雏龙立即攻击并+1/+1", "tip_en": "Avenge (4): Summon a Whelp that attacks immediately (+1/+1 per trigger)"},
+    {"id": "TB_BaconShop_HP_107", "name_zh": "格雷布 · 老树新芽", "name_en": "Greybough · Sprout It Out", "tip": "战斗中召唤的随从获得+1/+2和嘲讽", "tip_en": "Give minions you summon in combat +1/+2 and Taunt"},
+    {"id": "CUSTOM_EVIL_TWIN_ATK", "name_zh": "邪恶双子 · 最高攻击复制", "name_en": "Evil Twin · Highest ATK Copy", "tip": "开战：若场上有空位(<7)，召唤攻击力最高随从的完全复制", "tip_en": "Start of Combat: If you have space (<7), summon an exact copy of highest-ATK minion"},
+    {"id": "CUSTOM_EVIL_TWIN_HP", "name_zh": "邪恶双子 · 最高生命复制", "name_en": "Evil Twin · Highest HP Copy", "tip": "开战：若场上有空位(<7)，召唤生命值最高随从的完全复制", "tip_en": "Start of Combat: If you have space (<7), summon an exact copy of highest-HP minion"},
 ]
 NATIVE_COMBAT_HPS = {x["id"] for x in COMBAT_HERO_POWERS if x["id"] and not x["id"].startswith("CUSTOM_")}
 SOC_OVERRIDE_HPS = {"TB_BaconShop_HP_069", "BG20_HERO_282p"}
@@ -93,14 +93,16 @@ class CombatSimulator:
         self.default_n = int(default_n)
         self.lock = threading.Lock()
         self.valid_minions, self.fallbacks, self.gold_to_base = _load_minion_catalog()
-        # Load cardId -> integer cid index for attaching combat deathrattles (e.g. Tamsin)
+        # Load cardId -> integer cid index + English names for replay UI
         self.id_to_cid = {}
+        self.id_to_en = {}
         try:
             raw = json.loads(CARDS_JSON.read_text(encoding="utf-8"))
             for idx, c in enumerate(raw.get("cards", [])):
                 cid = c.get("id", "")
                 if cid:
                     self.id_to_cid[cid] = idx
+                    self.id_to_en[cid] = c.get("name") or cid
         except Exception:
             pass
         # Keep one clean initialized Game template (after hero select -> seat 0 & 1 ready)
@@ -350,6 +352,7 @@ class CombatSimulator:
                         "eid": int(m.get("eid") or 0),
                         "baseId": bid,
                         "name_zh": m.get("name_zh") or m.get("name") or bid,
+                        "name_en": self.id_to_en.get(bid) or m.get("name") or bid,
                         "atk": int(m.get("atk") or 0),
                         "hp": int(m.get("hp") or 0),
                         "tier": int(m.get("tier") or 1),

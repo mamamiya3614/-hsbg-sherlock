@@ -66,6 +66,8 @@ def make_handler(sherlock):
                 self._send_json(sherlock.get_tech_cards())
             elif p == "/api/sherlock/hero_powers":
                 self._send_json(sherlock.get_hero_powers())
+            elif p == "/api/sherlock/names_en":
+                self._send_json(sherlock.get_names_en())
             else:
                 self._send_json({"error": "Not found"}, 404)
 

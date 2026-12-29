@@ -211,16 +211,17 @@
 <div class="page">
   <header>
     <div class="brand">
-      <span>🔍 事后福尔摩斯 · 酒馆复盘</span>
-      <span class="badge">100% 本地只读 · Rust 极速模拟</span>
+      <span id="uiBrand">🔍 事后福尔摩斯 · 酒馆复盘</span>
+      <span class="badge" id="uiBadge">100% 本地只读 · Rust 极速模拟</span>
     </div>
     <div class="toolbar">
-      <select id="sourceSelect" style="min-width:235px"></select>
-      <button onclick="loadSelected(true)" title="重新解析日志文件">重解析</button>
+      <select id="sourceSelect" style="min-width:225px"></select>
+      <button id="btnReparse" onclick="loadSelected(true)" title="重新解析日志文件">重解析</button>
       <button id="artToggle" class="toggle-on" onclick="toggleArt()" title="通过 HearthstoneJSON 公开 CDN 加载原版缩略图（新卡自动回退文字）">🖼️ 原版卡图</button>
-      <button onclick="toggleShotDock()" title="粘贴或上传截图辅助重建名场面">📸 截图重建</button>
-      <button class="mint" onclick="openShareCard()" title="生成高清复盘对比长图发群里">📤 生成长图</button>
-      <button onclick="saveCustom()" title="保存当前自定义对局">保存</button>
+      <button id="btnShot" onclick="toggleShotDock()" title="粘贴或上传截图辅助重建名场面">📸 截图重建</button>
+      <button id="btnShare" class="mint" onclick="openShareCard()" title="生成高清复盘对比长图发群里">📤 生成长图</button>
+      <button id="btnSave" onclick="saveCustom()" title="保存当前自定义对局">保存</button>
+      <button id="langToggle" onclick="toggleLang()" style="border-color:var(--gold);color:var(--gold);font-weight:700">EN</button>
     </div>
   </header>
 
@@ -440,6 +441,114 @@ const KW_LIST = [
 const KW_MAP = Object.fromEntries(KW_LIST);
 
 let USE_ART = localStorage.getItem('sherlock_art') !== '0';
+let LANG = localStorage.getItem('sherlock_lang') || 'zh';
+let EN_MAP = {};
+const KW_LIST_EN = {
+  TAUNT: 'Taunt', DIVINE_SHIELD: 'Shield', WINDFURY: 'Windfury', REBORN: 'Reborn',
+  VENOMOUS: 'Venomous', POISONOUS: 'Poison', STEALTH: 'Stealth', CLEAVE: 'Cleave',
+};
+const UI_TEXT = {
+  zh: {
+    brand: '🔍 事后福尔摩斯 · 酒馆复盘',
+    badge: '100% 本地只读 · Rust 极速模拟',
+    reparse: '重解析', artOn: '🖼️ 原版卡图: 开', artOff: '🖼️ 原版卡图: 关',
+    shot: '📸 截图重建', share: '📤 生成长图', save: '保存', langBtn: 'EN',
+    baseTitle: '📜 原局基线', curTitle: '🧪 当前推演（改动即时重算）',
+    optPos: '✨ 最优站位', evalHand: '🃏 测全手牌替补', reset: '↩ 还原',
+    rpWin: '▶ 回放奇迹胜利', rpTie: '▶ 回放平局', rpLoss: '▶ 回放惨败',
+    rpLabel: '🎬 逐帧箭头剧场（看看小概率奇迹怎么打出来的）：',
+    faOrig: '原局', faMy: '⚡ 我方必定先手', faOpp: '敌方必定先手', faRand: '🎲 随机',
+    editorTitle: '✏️ 编辑选中随从',
+    techTitle: '🧰 经典对策卡（点一下自动塞进手牌！）',
+    handTitle: '🃏 当前手牌（真实手牌 + 对策卡）',
+    catTitle: '📚 从第 15 赛季全卡库添加随从',
+    catPlaceholder: '搜随从名，如 提图斯 / 雷鸣 / 圣盾…',
+    addMe: '+我方', addOpp: '+敌方',
+    winLbl: '胜', tieLbl: '平', lossLbl: '负',
+  },
+  en: {
+    brand: '🔍 HS-BG Sherlock · Replay Lab',
+    badge: '100% Read-Only · Rust Monte Carlo',
+    reparse: 'Reparse', artOn: '🖼️ Card Art: ON', artOff: '🖼️ Card Art: OFF',
+    shot: '📸 Screenshot', share: '📤 Export Card', save: 'Save', langBtn: '中文',
+    baseTitle: '📜 Original Baseline', curTitle: '🧪 What-If Scenario (live)',
+    optPos: '✨ Best Order', evalHand: '🃏 Eval Hand Swaps', reset: '↩ Reset',
+    rpWin: '▶ Miracle Win', rpTie: '▶ Tie Replay', rpLoss: '▶ Loss Replay',
+    rpLabel: '🎬 Frame-by-Frame Arrow Replay Theater:',
+    faOrig: 'Orig', faMy: '⚡ Force My First', faOpp: 'Force Opp First', faRand: '🎲 50/50',
+    editorTitle: '✏️ Edit Selected Minion',
+    techTitle: '🧰 Classic Tech Cards (click to add to hand)',
+    handTitle: '🃏 Current Hand (real + tech cards)',
+    catTitle: '📚 Add Any Season 15 Minion (4,284 cards)',
+    catPlaceholder: 'Search card (e.g. Titus / Leeroy / Ooze)…',
+    addMe: '+Me', addOpp: '+Opp',
+    winLbl: 'W', tieLbl: 'T', lossLbl: 'L',
+  },
+};
+const T = k => (UI_TEXT[LANG] || UI_TEXT.zh)[k] || k;
+function kwLabel(k) { return LANG === 'en' ? (KW_LIST_EN[k] || k) : (KW_MAP[k] || k); }
+function cardName(m) {
+  if (!m) return '';
+  if (LANG === 'en') {
+    const bid = (m.baseId || m.cardId || '').replace(/_G$/, '');
+    return m.name_en || EN_MAP[bid] || EN_MAP[m.cardId] || m.name_zh || bid;
+  }
+  return m.name_zh || m.name_en || m.baseId || '';
+}
+function heroName(rawZh, cardId) {
+  if (LANG === 'en' && cardId) {
+    const base = cardId.replace(/_SKIN_[A-Z0-9]+$/, '');
+    return EN_MAP[base] || EN_MAP[cardId] || rawZh;
+  }
+  return rawZh;
+}
+function toggleLang() {
+  LANG = (LANG === 'zh') ? 'en' : 'zh';
+  localStorage.setItem('sherlock_lang', LANG);
+  applyLangUI();
+  if (REPLAY) { renderTimeline(); }
+  if (ORIG_ROUND) {
+    $('oppHeader').textContent = LANG === 'en'
+      ? `Opponent · vs ${heroName(ORIG_ROUND.opp_hero_zh, ORIG_ROUND.opp_hero_card_id)} (T${ORIG_ROUND.opp_tier})`
+      : `敌方阵容 · vs ${ORIG_ROUND.opp_hero_zh} (${ORIG_ROUND.opp_tier}本)`;
+    $('myHeader').textContent = LANG === 'en'
+      ? `My Board · ${heroName(ORIG_ROUND.my_hero_zh, ORIG_ROUND.my_hero_card_id)} (T${ORIG_ROUND.my_tier})`
+      : `我方阵容 · ${ORIG_ROUND.my_hero_zh} (${ORIG_ROUND.my_tier}本)`;
+  }
+  renderTechCards();
+  renderHpOptions();
+  renderBoard('my'); renderBoard('opp'); renderEditor(); renderHand(); renderResults();
+  searchCatalog();
+  if ($('theaterModal').style.display === 'flex') thRender();
+}
+function applyLangUI() {
+  document.title = LANG === 'en' ? 'HS-BG Sherlock · Battlegrounds Replay Lab' : '事后福尔摩斯 · 酒馆战棋复盘工作台';
+  $('uiBrand').textContent = T('brand');
+  $('uiBadge').textContent = T('badge');
+  $('btnReparse').textContent = T('reparse');
+  $('btnShot').textContent = T('shot');
+  $('btnShare').textContent = T('share');
+  $('btnSave').textContent = T('save');
+  $('langToggle').textContent = T('langBtn');
+  $('optBtn').textContent = T('optPos');
+  $('handEvalBtn').textContent = T('evalHand');
+  $('rpWinBtn').textContent = T('rpWin');
+  $('rpTieBtn').textContent = T('rpTie');
+  $('rpLossBtn').textContent = T('rpLoss');
+  $('catSearch').placeholder = T('catPlaceholder');
+  document.querySelectorAll('#faPills button').forEach(b => {
+    const k = b.getAttribute('data-fa');
+    if (k === 'orig') b.textContent = T('faOrig');
+    else if (k === '0') b.textContent = T('faMy');
+    else if (k === '1') b.textContent = T('faOpp');
+    else if (k === 'rand') b.textContent = T('faRand');
+  });
+  const baseSpan = document.querySelector('#simPanel .sim-card:not(.whatif) .sim-title span');
+  if (baseSpan) baseSpan.textContent = T('baseTitle');
+  const curSpan = document.querySelector('#simPanel .sim-card.whatif .sim-title span');
+  if (curSpan) curSpan.textContent = T('curTitle');
+  updateArtBtn();
+}
 let SOURCES = [];
 let REPLAY = null;
 let CUR_IDX = 0;
@@ -472,7 +581,7 @@ function artUrl(baseId) {
 }
 function updateArtBtn() {
   $('artToggle').className = USE_ART ? 'toggle-on' : '';
-  $('artToggle').textContent = USE_ART ? '🖼️ 原版卡图: 开' : '🖼️ 原版卡图: 关';
+  $('artToggle').textContent = USE_ART ? T('artOn') : T('artOff');
 }
 function toggleArt() {
   USE_ART = !USE_ART;
@@ -485,9 +594,9 @@ function barHtml(r) {
   if (!r || r.status !== 'done') return `<div style="width:100%;background:#2b243c;color:var(--muted)">${r && r.error ? r.error : '等待计算'}</div>`;
   const w = r.win * 100, t = r.tie * 100, l = r.loss * 100;
   return `
-    <div class="seg-w" style="width:${w}%">${w >= 11 ? `胜 ${w.toFixed(0)}%` : ''}</div>
-    <div class="seg-t" style="width:${t}%">${t >= 11 ? `平 ${t.toFixed(0)}%` : ''}</div>
-    <div class="seg-l" style="width:${l}%">${l >= 11 ? `负 ${l.toFixed(0)}%` : ''}</div>`;
+    <div class="seg-w" style="width:${w}%">${w >= 11 ? `${T('winLbl')} ${w.toFixed(0)}%` : ''}</div>
+    <div class="seg-t" style="width:${t}%">${t >= 11 ? `${T('tieLbl')} ${t.toFixed(0)}%` : ''}</div>
+    <div class="seg-l" style="width:${l}%">${l >= 11 ? `${T('lossLbl')} ${l.toFixed(0)}%` : ''}</div>`;
 }
 function metricsHtml(r) {
   if (!r || r.status !== 'done') return '<span>暂无模拟结果</span>';
@@ -531,11 +640,14 @@ function renderTimeline() {
     const bs = rd.baseline_sim || {};
     const w = (bs.win || 0) * 100, t = (bs.tie || 0) * 100, l = (bs.loss || 0) * 100;
     const outCls = rd.actual_outcome === 'win' ? 'out-win' : (rd.actual_outcome === 'loss' ? 'out-loss' : 'out-tie');
-    const outTxt = rd.actual_outcome === 'win' ? `胜+${rd.actual_dmg}` : (rd.actual_outcome === 'loss' ? `负-${rd.actual_dmg}` : (rd.actual_outcome === 'tie' ? '平' : ''));
+    const outTxt = rd.actual_outcome === 'win'
+      ? `${T('winLbl')}+${rd.actual_dmg}`
+      : (rd.actual_outcome === 'loss' ? `${T('lossLbl')}-${rd.actual_dmg}` : (rd.actual_outcome === 'tie' ? T('tieLbl') : ''));
+    const ohn = heroName(rd.opp_hero_zh, rd.opp_hero_card_id);
     return `
       <div class="rd-pill ${idx === CUR_IDX ? 'active' : ''}" onclick="selectRound(${idx})">
         <div class="rd-top"><span>R${rd.round_idx} T${rd.turn}</span><span class="${outCls}">${outTxt}</span></div>
-        <div class="rd-opp" title="${rd.opp_hero_zh}">vs ${rd.opp_hero_zh}</div>
+        <div class="rd-opp" title="${ohn}">vs ${ohn}</div>
         <div class="mini-bar"><div class="seg-w" style="width:${w}%"></div><div class="seg-t" style="width:${t}%"></div><div class="seg-l" style="width:${l}%"></div></div>
       </div>`;
   }).join('');
@@ -550,7 +662,7 @@ function renderBoard(side) {
   }
   el.innerHTML = arr.map((m, i) => {
     const isSel = SELECTED && SELECTED.side === side && SELECTED.idx === i;
-    const kws = (m.keywords || []).map(k => `<span class="kw-chip">${KW_MAP[k] || k}</span>`).join('');
+    const kws = (m.keywords || []).map(k => `<span class="kw-chip">${kwLabel(k)}</span>`).join('');
     const art = USE_ART ? `<div class="m-art-wrap"><img class="m-art" loading="lazy" src="${artUrl(m.baseId || m.cardId)}" alt="" onerror="this.parentElement.style.display='none'" /></div>` : '';
     return `
       <div class="mcard ${m.golden ? 'golden' : ''} ${isSel ? 'selected' : ''}"
@@ -563,10 +675,10 @@ function renderBoard(side) {
            ondrop="onDrop(event,'${side}',${i})">
         <div class="m-top">
           <span class="m-slot">#${i+1}</span>
-          <span>${m.golden ? '✨金 ' : ''}${'★'.repeat(Math.min(m.tier || 1, 6))}</span>
+          <span>${m.golden ? '✨ ' : ''}${'★'.repeat(Math.min(m.tier || 1, 6))}</span>
         </div>
         ${art}
-        <div class="m-name">${m.name_zh || m.baseId}</div>
+        <div class="m-name">${cardName(m)}</div>
         <div class="m-kws">${kws}</div>
         <div class="m-stats"><span class="atk">⚔ ${m.atk}</span><span class="hp">❤ ${m.hp}</span></div>
         <div class="m-acts" onclick="event.stopPropagation()">
@@ -587,10 +699,10 @@ function renderEditor() {
   const arr = SELECTED.side === 'my' ? MY_BOARD : OPP_BOARD;
   const m = arr[SELECTED.idx];
   if (!m) { SELECTED = null; return renderEditor(); }
-  $('editorSide').textContent = `${SELECTED.side === 'my' ? '我方' : '敌方'} #${SELECTED.idx + 1} · ${m.name_zh}`;
+  $('editorSide').textContent = `${SELECTED.side === 'my' ? (LANG === 'en' ? 'My' : '我方') : (LANG === 'en' ? 'Opp' : '敌方')} #${SELECTED.idx + 1} · ${cardName(m)}`;
   const kwBtns = KW_LIST.map(([k, zh]) => {
     const on = (m.keywords || []).includes(k);
-    return `<button class="${on ? 'on' : ''}" onclick="toggleKw('${k}')">${zh}</button>`;
+    return `<button class="${on ? 'on' : ''}" onclick="toggleKw('${k}')">${kwLabel(k)}</button>`;
   }).join('');
   $('editorBody').innerHTML = `
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
@@ -605,8 +717,8 @@ function renderEditor() {
 
 function renderTechCards() {
   $('techStrip').innerHTML = TECH_CARDS.map((t, i) => `
-    <button class="tech" title="${t.name_zh} (${t.atk}/${t.hp}) — ${t.tip}" onclick="addTechToHand(${i})">
-      + ${t.short_label} <span style="opacity:.75;font-weight:400">${t.atk}/${t.hp}</span>
+    <button class="tech" title="${LANG === 'en' ? (t.name_en || t.name_zh) : t.name_zh} (${t.atk}/${t.hp}) — ${LANG === 'en' ? (t.tip_en || t.tip) : t.tip}" onclick="addTechToHand(${i})">
+      + ${LANG === 'en' ? (t.short_label_en || t.short_label) : t.short_label} <span style="opacity:.75;font-weight:400">${t.atk}/${t.hp}</span>
     </button>`).join('');
 }
 
@@ -615,7 +727,7 @@ function addTechToHand(idx) {
   if (!t) return;
   if (MY_HAND.length >= 12) { toast('手牌栏已经塞得很满啦（最多 12 张测试牌）～'); return; }
   MY_HAND.push({
-    cardId: t.baseId, baseId: t.baseId, name_zh: t.name_zh,
+    cardId: t.baseId, baseId: t.baseId, name_zh: t.name_zh, name_en: t.name_en || t.name_zh,
     type: 'minion', atk: t.atk, hp: t.hp, tier: t.tier,
     golden: false, keywords: [...(t.keywords || [])], _isTech: true,
   });
@@ -632,8 +744,8 @@ function renderHand() {
   $('handStrip').innerHTML = MY_HAND.map((h, i) => `
     <div class="h-chip ${h._isTech ? 'tech-card' : ''}">
       ${USE_ART ? `<span class="h-thumb-wrap"><img class="h-thumb" loading="lazy" src="${artUrl(h.baseId || h.cardId)}" alt="" onerror="this.parentElement.style.display='none'" /></span>` : ''}
-      <span>${h.golden ? '✨' : ''}${h.name_zh} <b>${h.atk}/${h.hp}</b></span>
-      <button class="small primary" onclick="addFromHand(${i})">+上场</button>
+      <span>${h.golden ? '✨' : ''}${cardName(h)} <b>${h.atk}/${h.hp}</b></span>
+      <button class="small primary" onclick="addFromHand(${i})">${LANG === 'en' ? '+Play' : '+上场'}</button>
       <button class="small" style="color:var(--red);padding:3px 6px" onclick="removeFromHand(${i})">×</button>
     </div>`).join('');
 }
@@ -706,7 +818,7 @@ function addFromCatalog(side, item) {
   const arr = side === 'my' ? MY_BOARD : OPP_BOARD;
   if (arr.length >= 7) { toast(`${side === 'my' ? '我方' : '敌方'}已满 7 只～`); return; }
   arr.push({
-    cardId: item.baseId, baseId: item.baseId, name_zh: item.name_zh,
+    cardId: item.baseId, baseId: item.baseId, name_zh: item.name_zh, name_en: item.name_en || item.name_zh,
     type: 'minion', atk: item.atk, hp: item.hp, tier: item.tier,
     golden: false, keywords: [...(item.keywords || [])],
   });
@@ -963,13 +1075,14 @@ function thJump(i) { thStop(); TH_IDX = Math.max(0, Math.min(TH_FRAMES.length - 
 function thCardHtml(m, role, isNew) {
   const cls = `th-card ${m.golden ? 'golden' : ''} ${role === 'atk' ? 'is-atk' : (role === 'def' ? 'is-def' : (isNew ? 'is-new' : ''))}`;
   const badge = role === 'atk' ? `<span class="th-badge atk">⚔ 进攻</span>` : (role === 'def' ? `<span class="th-badge def">🎯 被撞</span>` : '');
-  const kws = (m.keywords || []).map(k => `<span class="kw-chip">${KW_MAP[k] || k}</span>`).join('');
+  const kws = (m.keywords || []).map(k => `<span class="kw-chip">${kwLabel(k)}</span>`).join('');
+  const nm = cardName(m);
   const art = USE_ART ? `<div class="th-art-wrap"><img class="th-art" src="${artUrl(m.baseId)}" alt="" onerror="this.parentElement.style.display='none'" /></div>` : '';
   return `
     <div class="${cls}" data-eid="${m.eid}">
       ${badge}
       ${art}
-      <div class="th-name" title="${m.name_zh}">${m.golden ? '✨' : ''}${m.name_zh}</div>
+      <div class="th-name" title="${nm}">${m.golden ? '✨' : ''}${nm}</div>
       <div class="m-kws" style="justify-content:center">${kws}</div>
       <div class="th-stats"><span class="atk">⚔${m.atk}</span><span class="hp">❤${m.hp}</span></div>
     </div>`;
@@ -1007,9 +1120,15 @@ function thRender() {
     const allM = [...myArr, ...oppArr];
     const am = allM.find(x => x.eid === atkEid);
     const dm = allM.find(x => x.eid === defEid);
-    if (am && dm) lines.push(`➡️ 下一步攻击：${am.name_zh}(${am.atk}/${am.hp}) 撞向 ${dm.name_zh}(${dm.atk}/${dm.hp})`);
+    if (am && dm) lines.push(LANG === 'en'
+      ? `➡️ Next attack: ${cardName(am)}(${am.atk}/${am.hp}) → ${cardName(dm)}(${dm.atk}/${dm.hp})`
+      : `➡️ 下一步攻击：${cardName(am)}(${am.atk}/${am.hp}) 撞向 ${cardName(dm)}(${dm.atk}/${dm.hp})`);
   } else if (TH_IDX === TH_FRAMES.length - 1 && TH_DATA) {
-    const wtxt = TH_DATA.winner === 0 ? `🏆 我方胜利！打脸 ${TH_DATA.damage} 点伤害` : (TH_DATA.winner === 1 ? `💀 敌方胜利！承伤 ${TH_DATA.damage} 点` : '⚖ 双方平局！');
+    const wtxt = TH_DATA.winner === 0
+      ? (LANG === 'en' ? `🏆 You win! Deal ${TH_DATA.damage} damage` : `🏆 我方胜利！打脸 ${TH_DATA.damage} 点伤害`)
+      : (TH_DATA.winner === 1
+        ? (LANG === 'en' ? `💀 Opponent wins! Take ${TH_DATA.damage} damage` : `💀 敌方胜利！承伤 ${TH_DATA.damage} 点`)
+        : (LANG === 'en' ? '⚖ Tie!' : '⚖ 双方平局！'));
     lines.push(wtxt);
   }
   $('thLog').innerHTML = lines.map(s => `<div>${s}</div>`).join('') || '…';
@@ -1226,13 +1345,13 @@ async function searchCatalog() {
   $('catList').innerHTML = items.map((it, i) => `
     <div class="cat-row">
       <div style="min-width:0;flex:1">
-        <b>${it.tier}本 · ${it.name_zh}</b> <span style="color:var(--muted)">(${it.atk}/${it.hp})</span>
+        <b>T${it.tier} · ${cardName(it)}</b> <span style="color:var(--muted)">(${it.atk}/${it.hp})</span>
       </div>
       <div style="display:flex;gap:4px">
-        <button class="small primary" onclick="addFromCatalog('my', window._CAT[${i}])">+我方</button>
-        <button class="small" onclick="addFromCatalog('opp', window._CAT[${i}])">+敌方</button>
+        <button class="small primary" onclick="addFromCatalog('my', window._CAT[${i}])">${T('addMe')}</button>
+        <button class="small" onclick="addFromCatalog('opp', window._CAT[${i}])">${T('addOpp')}</button>
       </div>
-    </div>`).join('') || '<div style="color:var(--muted);font-size:12.5px;padding:6px">没找到匹配的随从～</div>';
+    </div>`).join('') || `<div style="color:var(--muted);font-size:12.5px;padding:6px">${LANG === 'en' ? 'No minions matched.' : '没找到匹配的随从～'}</div>`;
 }
 
 async function loadSources() {
@@ -1273,18 +1392,27 @@ async function saveCustom() {
   if (res.id) { toast(`已保存：${res.title}`); loadSources(); }
 }
 
+function renderHpOptions() {
+  const myPrev = $('myHpSelect') ? $('myHpSelect').value : '';
+  const oppPrev = $('oppHpSelect') ? $('oppHpSelect').value : '';
+  const opts = HERO_POWERS.map(h => `<option value="${h.id}" title="${LANG === 'en' ? (h.tip_en || h.tip) : h.tip}">${LANG === 'en' ? (h.name_en || h.name_zh) : h.name_zh}</option>`).join('');
+  if ($('myHpSelect')) { $('myHpSelect').innerHTML = opts; $('myHpSelect').value = myPrev; }
+  if ($('oppHpSelect')) { $('oppHpSelect').innerHTML = opts; $('oppHpSelect').value = oppPrev; }
+}
+
 async function initTech() {
-  const [rt, rh] = await Promise.all([
+  const [rt, rh, re] = await Promise.all([
     fetch('/api/sherlock/tech_cards'),
     fetch('/api/sherlock/hero_powers'),
+    fetch('/api/sherlock/names_en'),
   ]);
   TECH_CARDS = await rt.json();
   HERO_POWERS = await rh.json();
-  const opts = HERO_POWERS.map(h => `<option value="${h.id}" title="${h.tip}">${h.name_zh}</option>`).join('');
-  if ($('myHpSelect')) $('myHpSelect').innerHTML = opts;
-  if ($('oppHpSelect')) $('oppHpSelect').innerHTML = opts;
+  EN_MAP = await re.json();
+  renderHpOptions();
   syncHpDropdowns();
   renderTechCards();
+  applyLangUI();
 }
 
 updateArtBtn();
