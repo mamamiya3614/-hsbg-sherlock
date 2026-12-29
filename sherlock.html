@@ -1,0 +1,1297 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>事后福尔摩斯 · 酒馆战棋复盘工作台</title>
+<style>
+  :root {
+    --bg: #110f19;
+    --panel: #1a1625;
+    --panel-2: #231e32;
+    --panel-3: #2c2540;
+    --border: #3a3154;
+    --text: #f4f0fb;
+    --muted: #a69cc2;
+    --purple: #b896ff;
+    --gold: #f5c451;
+    --green: #4ee39a;
+    --red: #ff6b81;
+    --blue: #6cc2ff;
+    --tie: #9da3b8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(circle at 12% 8%, #2a2042 0%, var(--bg) 52%);
+    color: var(--text); min-height: 100vh;
+  }
+  .page { max-width: 1440px; margin: 0 auto; padding: 14px 16px 46px; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 11px 16px; margin-bottom: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; }
+  .badge { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; background: rgba(184,150,255,.15); color: var(--purple); border: 1px solid rgba(184,150,255,.38); }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+  a.nav-btn, button, select, input {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 9px; padding: 6px 11px; font-size: 13px; text-decoration: none;
+  }
+  button, a.nav-btn, select { cursor: pointer; transition: .15s; }
+  button:hover:not(:disabled), a.nav-btn:hover { border-color: var(--purple); background: var(--panel-3); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: linear-gradient(135deg, #8b5cf6, #b896ff); border: none; color: #120d1f; font-weight: 700; }
+  button.gold { background: linear-gradient(135deg, #e0a326, #f5c451); border: none; color: #201500; font-weight: 700; }
+  button.mint { background: linear-gradient(135deg, #22c58b, #4ee39a); border: none; color: #091d14; font-weight: 700; }
+  button.small { padding: 4px 8px; font-size: 12px; }
+  button.tech { background: rgba(245,196,81,.12); border-color: rgba(245,196,81,.48); color: #ffe08a; font-weight: 700; padding: 6px 11px; font-size: 12.5px; }
+  button.tech:hover { background: rgba(245,196,81,.24); border-color: var(--gold); }
+  button.toggle-on { background: rgba(108,194,255,.22); border-color: var(--blue); color: var(--blue); font-weight: 700; }
+
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; }
+  .sec-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 9px; font-size: 13px; color: var(--muted); }
+  .sec-head b { color: var(--text); font-size: 14px; }
+
+  /* Round timeline */
+  .timeline { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+  .rd-pill {
+    flex: 0 0 auto; min-width: 112px; background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 11px; padding: 7px 9px; cursor: pointer; transition: .14s;
+  }
+  .rd-pill:hover { border-color: var(--purple); transform: translateY(-1px); }
+  .rd-pill.active { border-color: var(--gold); background: linear-gradient(160deg, rgba(245,196,81,.16), var(--panel-2)); box-shadow: 0 0 0 1px rgba(245,196,81,.35); }
+  .rd-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; }
+  .rd-opp { font-size: 11.5px; color: var(--muted); margin: 3px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
+  .out-win { color: var(--green); } .out-loss { color: var(--red); } .out-tie { color: var(--tie); }
+  .mini-bar { height: 5px; border-radius: 99px; overflow: hidden; display: flex; background: #14111d; }
+  .seg-w { background: var(--green); } .seg-t { background: var(--tie); } .seg-l { background: var(--red); }
+
+  /* Comparison / HDT win-rate bar */
+  .sim-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px; }
+  .sim-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 11px 13px; }
+  .sim-card.whatif { border-color: rgba(184,150,255,.55); }
+  .sim-title { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: var(--muted); margin-bottom: 7px; }
+  .hdt-bar { height: 26px; border-radius: 8px; overflow: hidden; display: flex; background: #14111d; font-size: 12px; font-weight: 700; color: #0e1015; }
+  .hdt-bar > div { display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; transition: width .2s; }
+  .sim-metrics { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .sim-metrics b { color: var(--text); }
+  .delta-pos { color: var(--green) !important; font-weight: 700; }
+  .delta-neg { color: var(--red) !important; font-weight: 700; }
+  .ctrl-row { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+  .ctrl-grp { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--muted); }
+  .ctrl-grp input[type=number] { width: 62px; padding: 5px 7px; text-align: center; }
+
+  /* Screenshot dock */
+  #shotDock { display: none; border-color: rgba(108,194,255,.55); }
+  .shot-drop {
+    border: 2px dashed rgba(108,194,255,.45); border-radius: 12px; padding: 14px; text-align: center;
+    color: var(--muted); background: rgba(108,194,255,.05); cursor: pointer; font-size: 13px;
+  }
+  .shot-drop:hover, .shot-drop.drag { border-color: var(--blue); background: rgba(108,194,255,.12); }
+  #shotPreviewWrap { display: none; margin-top: 10px; text-align: center; position: relative; }
+  #shotPreview { max-width: 100%; max-height: 360px; border-radius: 10px; border: 1px solid var(--border); }
+
+  /* Interactive minion boards */
+  .board-row {
+    display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; min-height: 184px;
+    padding: 8px; background: rgba(10,8,16,.45); border: 1px dashed #3d3358; border-radius: 12px;
+  }
+  .board-row.opp { border-color: rgba(255,107,129,.35); }
+  .board-row.my { border-color: rgba(92,225,160,.38); }
+  .mcard {
+    position: relative; flex: 1 1 0; min-width: 126px; max-width: 210px; background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 11px; padding: 8px; display: flex; flex-direction: column; gap: 4px; cursor: grab; user-select: none; transition: .12s;
+    overflow: hidden;
+  }
+  .mcard:active { cursor: grabbing; }
+  .mcard.golden { border-color: var(--gold); box-shadow: inset 0 0 0 1px rgba(245,196,81,.35); }
+  .mcard.selected { border-color: var(--purple); box-shadow: 0 0 0 2px rgba(184,150,255,.5); }
+  .mcard.drag-over { border-color: var(--gold); transform: scale(1.04); }
+  .m-art-wrap {
+    width: 100%; height: 96px; overflow: hidden; border-radius: 9px;
+    border: 1px solid rgba(255,255,255,.16); background: #14111d;
+  }
+  .mcard.golden .m-art-wrap { border-color: rgba(245,196,81,.72); box-shadow: 0 0 12px rgba(245,196,81,.26); }
+  .m-art {
+    width: 100%; height: 100%; object-fit: cover; object-position: center 22%;
+    transform: scale(1.50); transform-origin: center 30%; display: block;
+  }
+  .m-top { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--gold); }
+  .m-slot { background: #14111d; color: var(--muted); border-radius: 5px; padding: 1px 5px; font-weight: 700; }
+  .m-name { font-weight: 700; font-size: 12.5px; line-height: 1.2; min-height: 28px; }
+  .m-kws { display: flex; flex-wrap: wrap; gap: 3px; min-height: 17px; }
+  .kw-chip { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(108,194,255,.14); color: var(--blue); }
+  .m-stats { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; padding-top: 1px; }
+  .atk { color: #ffbe55; } .hp { color: #ff7b8b; }
+  .m-acts { display: flex; gap: 4px; margin-top: 1px; }
+  .m-acts button { flex: 1; padding: 3px 0; font-size: 11px; border-radius: 6px; }
+  .empty-hint { color: var(--muted); font-size: 13px; display: flex; align-items: center; justify-content: center; width: 100%; }
+
+  /* Lower workspace */
+  .lower-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 12px; }
+  .kw-toggle { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .kw-toggle button { font-size: 11.5px; padding: 4px 8px; }
+  .kw-toggle button.on { background: rgba(108,194,255,.24); border-color: var(--blue); color: var(--blue); font-weight: 700; }
+  .tech-strip { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 10px; }
+  .hand-strip { display: flex; flex-wrap: wrap; gap: 7px; }
+  .h-chip {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px;
+    padding: 5px 8px; font-size: 12px; display: flex; align-items: center; gap: 6px;
+  }
+  .h-chip.tech-card { border-color: rgba(245,196,81,.55); background: rgba(245,196,81,.08); }
+  .h-thumb-wrap { width: 28px; height: 28px; overflow: hidden; border-radius: 6px; border: 1px solid rgba(255,255,255,.16); background: #14111d; flex: 0 0 28px; }
+  .h-thumb { width: 100%; height: 100%; object-fit: cover; object-position: center 22%; transform: scale(1.50); transform-origin: center 30%; display: block; }
+  .cat-list { max-height: 230px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+  .cat-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12.5px;
+  }
+  .opt-row {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 10px; margin-bottom: 6px; cursor: pointer; transition: .12s;
+  }
+  .opt-row:hover { border-color: var(--gold); }
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(8,6,14,.76); display: none;
+    align-items: center; justify-content: center; z-index: 200; padding: 18px;
+  }
+  .modal-box {
+    background: var(--panel); border: 1px solid var(--purple); border-radius: 16px;
+    padding: 16px; max-width: 1040px; width: 100%; max-height: 92vh; overflow: auto;
+  }
+  #shareCanvas { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); display: block; }
+  .toast {
+    position: fixed; bottom: 18px; right: 18px; background: #2d2347; color: var(--text);
+    border: 1px solid var(--purple); border-radius: 10px; padding: 9px 14px; font-size: 13px;
+    display: none; box-shadow: 0 8px 24px rgba(0,0,0,.45); z-index: 300;
+  }
+  .fa-pills { display: inline-flex; gap: 4px; background: #14111d; padding: 3px; border-radius: 9px; border: 1px solid var(--border); }
+  .fa-pills button { padding: 4px 8px; font-size: 12px; border: none; background: transparent; border-radius: 6px; color: var(--muted); }
+  .fa-pills button.active { background: var(--purple); color: #120d1f; font-weight: 700; }
+  .fa-pills button.active.my { background: var(--green); color: #091d14; }
+  .fa-pills button.active.opp { background: var(--red); color: #24090f; }
+
+  /* Replay Theater Modal */
+  .theater-stage {
+    position: relative; background: radial-gradient(circle at 50% 50%, #241b38 0%, #120f1c 75%);
+    border: 1px solid var(--border); border-radius: 14px; padding: 14px 12px; overflow: hidden;
+  }
+  .theater-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+  .th-row { display: flex; justify-content: center; gap: 8px; min-height: 152px; padding: 6px 4px; position: relative; z-index: 2; }
+  .th-side-lbl { font-size: 11.5px; color: var(--muted); text-align: center; margin: 2px 0; font-weight: 700; }
+  .th-card {
+    flex: 0 1 136px; min-width: 106px; background: var(--panel-2); border: 2px solid var(--border);
+    border-radius: 10px; padding: 6px; display: flex; flex-direction: column; gap: 3px; transition: transform .22s, box-shadow .22s, border-color .22s;
+    position: relative;
+  }
+  .th-card.golden { border-color: var(--gold); }
+  .th-card.is-atk { border-color: #ffd166; box-shadow: 0 0 18px rgba(255,209,102,.7); transform: translateY(-4px) scale(1.05); z-index: 5; }
+  .th-card.is-def { border-color: #ff5c77; box-shadow: 0 0 18px rgba(255,92,119,.75); transform: scale(1.04); z-index: 5; }
+  .th-card.is-new { border-color: var(--green); box-shadow: 0 0 14px rgba(78,227,154,.55); }
+  .th-art-wrap { width: 100%; height: 68px; overflow: hidden; border-radius: 7px; background: #14111d; }
+  .th-art { width: 100%; height: 100%; object-fit: cover; object-position: center 22%; transform: scale(1.50); transform-origin: center 30%; display: block; }
+  .th-name { font-size: 11.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+  .th-stats { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; }
+  .th-log {
+    margin-top: 10px; background: #120f1c; border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 12px; font-size: 12.5px; color: #e2daf5; min-height: 44px; max-height: 92px; overflow-y: auto; line-height: 1.5;
+  }
+  .th-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+  .th-badge {
+    position: absolute; top: -8px; left: 50%; transform: translateX(-50%);
+    font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; white-space: nowrap; z-index: 6;
+  }
+  .th-badge.atk { background: #ffd166; color: #201500; }
+  .th-badge.def { background: #ff5c77; color: #fff; }
+  @media (max-width: 1000px) { .sim-grid, .lower-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="brand">
+      <span>🔍 事后福尔摩斯 · 酒馆复盘</span>
+      <span class="badge">100% 本地只读 · Rust 极速模拟</span>
+    </div>
+    <div class="toolbar">
+      <select id="sourceSelect" style="min-width:235px"></select>
+      <button onclick="loadSelected(true)" title="重新解析日志文件">重解析</button>
+      <button id="artToggle" class="toggle-on" onclick="toggleArt()" title="通过 HearthstoneJSON 公开 CDN 加载原版缩略图（新卡自动回退文字）">🖼️ 原版卡图</button>
+      <button onclick="toggleShotDock()" title="粘贴或上传截图辅助重建名场面">📸 截图重建</button>
+      <button class="mint" onclick="openShareCard()" title="生成高清复盘对比长图发群里">📤 生成长图</button>
+      <button onclick="saveCustom()" title="保存当前自定义对局">保存</button>
+    </div>
+  </header>
+
+  <!-- Screenshot side-by-side reconstruction dock -->
+  <div class="panel" id="shotDock">
+    <div class="sec-head">
+      <div><b>📸 截图重建名场面</b> <span style="margin-left:6px">支持直接按 <b>Ctrl+V</b> 粘贴截图 / 拖入图片 / 点击选择</span></div>
+      <div style="display:flex;gap:6px">
+        <button class="small gold" onclick="startBlankScenario()">🧱 空盘自建名场面</button>
+        <button class="small" onclick="toggleShotDock()">收起</button>
+      </div>
+    </div>
+    <div class="shot-drop" id="shotDrop" onclick="$('shotInput').click()">
+      点击上传截图、拖拽图片到这里，或直接按 Ctrl+V 粘贴战棋截图～
+      <div style="font-size:11.5px;margin-top:4px;opacity:.85">（提示：当前环境未装离线 OCR，图片会固定在上方作对照，配合下方「全卡库」+「四大对策卡」秒速搭出精准局面，零额度消耗！）</div>
+    </div>
+    <input type="file" id="shotInput" accept="image/*" style="display:none" />
+    <div id="shotPreviewWrap">
+      <img id="shotPreview" alt="上传的战棋截图" />
+      <div style="margin-top:6px;display:flex;justify-content:center;gap:8px">
+        <button class="small" onclick="adjustShotHeight(-80)">缩小</button>
+        <button class="small" onclick="adjustShotHeight(80)">放大</button>
+        <button class="small" style="color:var(--red)" onclick="clearShot()">清除截图</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="sec-head">
+      <div><b id="matchTitle">正在读取本地 Power.log 列表…</b> <span id="matchMeta" style="margin-left:8px"></span></div>
+      <span id="parseStatus">点击任意回合开始推演</span>
+    </div>
+    <div class="timeline" id="timeline"></div>
+  </div>
+
+  <div class="panel" id="simPanel">
+    <div class="sim-grid">
+      <div class="sim-card">
+        <div class="sim-title"><span>📜 原局基线</span><span id="baseNote"></span></div>
+        <div class="hdt-bar" id="baseBar"></div>
+        <div class="sim-metrics" id="baseMetrics"></div>
+      </div>
+      <div class="sim-card whatif">
+        <div class="sim-title"><span>🧪 当前推演（改动即时重算）</span><span id="curDelta"></span></div>
+        <div class="hdt-bar" id="curBar"></div>
+        <div class="sim-metrics" id="curMetrics"></div>
+      </div>
+    </div>
+    <div class="ctrl-row">
+      <div class="ctrl-grp">快照:
+        <select id="snapMode" onchange="switchSnapMode()">
+          <option value="post">战中 (开战触发后)</option>
+          <option value="pre">战前 (含开战触发)</option>
+        </select>
+      </div>
+      <div class="ctrl-grp">先手:
+        <div class="fa-pills" id="faPills">
+          <button data-fa="orig" onclick="setFirstAtk('orig')" class="active">原局</button>
+          <button data-fa="0" onclick="setFirstAtk('0')">⚡ 我方必定先手</button>
+          <button data-fa="1" onclick="setFirstAtk('1')">敌方必定先手</button>
+          <button data-fa="rand" onclick="setFirstAtk('rand')">🎲 随机</button>
+        </div>
+        <select id="firstAtk" style="display:none" onchange="runSim()">
+          <option value="orig">原局先手</option>
+          <option value="0">我方先手</option>
+          <option value="1">敌方先手</option>
+          <option value="rand">50/50 随机</option>
+        </select>
+      </div>
+      <div class="ctrl-grp">次数:
+        <select id="simN" onchange="runSim()">
+          <option value="400">400</option>
+          <option value="1000" selected>1000</option>
+          <option value="2000">2000</option>
+        </select>
+      </div>
+      <div class="ctrl-grp">星元(我/敌):
+        <input type="number" id="myAstral" min="0" value="0" onchange="runSim()" />
+        <input type="number" id="oppAstral" min="0" value="0" onchange="runSim()" />
+      </div>
+      <div style="flex:1"></div>
+      <button class="primary" onclick="runSim()">⚡ 重算胜率</button>
+      <button class="gold" id="optBtn" onclick="runOptimize()">✨ 最优站位</button>
+      <button class="mint" id="handEvalBtn" onclick="runEvalHand()">🃏 测全手牌替补</button>
+      <button onclick="resetRound()">↩ 还原</button>
+    </div>
+    <div class="ctrl-row" style="margin-top:9px;padding-top:9px;border-top:1px dashed var(--border)">
+      <span style="font-size:12.5px;color:var(--muted)">🎬 逐帧箭头剧场（看看小概率奇迹怎么打出来的）：</span>
+      <button class="small mint" id="rpWinBtn" onclick="openReplayTheater('win')">▶ 回放奇迹胜利</button>
+      <button class="small" id="rpTieBtn" onclick="openReplayTheater('tie')">▶ 回放平局</button>
+      <button class="small" id="rpLossBtn" style="border-color:rgba(255,107,129,.45);color:var(--red)" onclick="openReplayTheater('loss')">▶ 回放惨败</button>
+      <span style="font-size:11.5px;color:var(--muted)" id="rpHint">（最多搜索 2,000 局确定性模拟，连 0.1% 奇迹也能秒抓！）</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="sec-head">
+      <div><b id="oppHeader">敌方阵容</b> <span style="margin-left:6px">拖拽调整顺序 · 点击编辑攻血/关键词</span></div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span class="ctrl-grp">⚡ 换技能 <select id="oppHpSelect" style="padding:4px 8px;font-size:12px" onchange="onHpChange('opp')"></select></span>
+        <span id="oppHpMeta"></span>
+      </div>
+    </div>
+    <div class="board-row opp" id="oppBoard"></div>
+  </div>
+
+  <div class="panel">
+    <div class="sec-head">
+      <div><b id="myHeader">我方阵容</b> <span style="margin-left:6px">拖拽换位或点 ◀ ▶ · 松手自动重算胜率！</span></div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span class="ctrl-grp">⚡ 换技能 <select id="myHpSelect" style="padding:4px 8px;font-size:12px" onchange="onHpChange('my')"></select></span>
+        <span id="myHpMeta"></span>
+      </div>
+    </div>
+    <div class="board-row my" id="myBoard"></div>
+  </div>
+
+  <div class="lower-grid">
+    <div>
+      <div class="panel" id="editorPanel">
+        <div class="sec-head"><b>✏️ 编辑选中随从</b><span id="editorSide">点上方任意随从开始微调</span></div>
+        <div id="editorBody" style="font-size:13px;color:var(--muted)">还没选中随从～点一下敌我棋盘里的任意卡片就能改攻血、切换金色或开关关键词。</div>
+      </div>
+
+      <div class="panel">
+        <div class="sec-head">
+          <b>🧰 经典对策卡（点一下自动塞进手牌！）</b>
+          <span>再点「🃏 测全手牌替补」看谁最顶</span>
+        </div>
+        <div class="tech-strip" id="techStrip"></div>
+        <div class="sec-head" style="margin-top:4px">
+          <b>🃏 当前手牌（真实手牌 + 对策卡）</b>
+          <span id="handMeta"></span>
+        </div>
+        <div class="hand-strip" id="handStrip"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel" id="optPanel" style="display:none">
+        <div class="sec-head"><b id="optTitle">🏆 最优方案 Top 5</b><span id="optMeta"></span></div>
+        <div id="optList"></div>
+      </div>
+
+      <div class="panel">
+        <div class="sec-head"><b>📚 从第 15 赛季全卡库添加随从</b><span>4,284 张可搜</span></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input id="catSearch" placeholder="搜随从名，如 提图斯 / 雷鸣 / 圣盾…" style="flex:1;min-width:150px" oninput="debounceSearch()" />
+          <select id="catTier" onchange="searchCatalog()">
+            <option value="0">全星级</option>
+            <option value="1">1本</option><option value="2">2本</option><option value="3">3本</option>
+            <option value="4">4本</option><option value="5">5本</option><option value="6">6本</option>
+          </select>
+        </div>
+        <div class="cat-list" id="catList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Step-by-Step SVG-Arrow Combat Replay Theater Modal -->
+<div class="modal-bg" id="theaterModal" onclick="if(event.target===this) closeTheater()">
+  <div class="modal-box" style="max-width:1120px">
+    <div class="sec-head" style="margin-bottom:8px">
+      <div><b id="thTitle">🎬 逐帧战斗剧场</b> <span id="thMeta" style="margin-left:8px;font-size:12px"></span></div>
+      <button class="small" onclick="closeTheater()">关闭</button>
+    </div>
+    <div class="theater-stage" id="thStage">
+      <svg class="theater-svg" id="thSvg"></svg>
+      <div class="th-side-lbl" id="thOppLbl">敌方阵容</div>
+      <div class="th-row" id="thOppRow"></div>
+      <div style="height:26px"></div>
+      <div class="th-row" id="thMyRow"></div>
+      <div class="th-side-lbl" id="thMyLbl">我方阵容</div>
+    </div>
+    <div class="th-ctrl">
+      <button class="small" onclick="thJump(0)">⏮ 首步</button>
+      <button class="small" onclick="thStep(-1)">◀ 上一步</button>
+      <button class="small primary" id="thPlayBtn" onclick="thTogglePlay()">⏸ 暂停</button>
+      <button class="small" onclick="thStep(1)">⏭ 下一步</button>
+      <button class="small" onclick="thJump(TH_FRAMES.length-1)">⏩ 末步</button>
+      <input type="range" id="thScrub" min="0" max="0" value="0" style="flex:1;min-width:140px;accent-color:#b896ff" oninput="thJump(parseInt(this.value,10))" />
+      <span id="thStepTxt" style="font-size:12.5px;font-weight:700;min-width:68px;text-align:center">0 / 0</span>
+      <select id="thSpeed" style="padding:4px 8px;font-size:12px" onchange="if(TH_TIMER){thStop();thStart();}">
+        <option value="650">快 (0.65s)</option>
+        <option value="1100" selected>正常 (1.1s)</option>
+        <option value="1800">慢放 (1.8s)</option>
+      </select>
+    </div>
+    <div class="th-log" id="thLog"></div>
+  </div>
+</div>
+
+<!-- PNG Comparison Card Export Modal -->
+<div class="modal-bg" id="shareModal" onclick="if(event.target===this) closeShareCard()">
+  <div class="modal-box">
+    <div class="sec-head" style="margin-bottom:10px">
+      <b>📤 复盘对比长图（2× 高清 PNG · 发群终结虚空对线）</b>
+      <div style="display:flex;gap:7px">
+        <button class="mint small" onclick="copyShareCard()">📋 复制图片</button>
+        <button class="gold small" onclick="downloadShareCard()">💾 下载 PNG</button>
+        <button class="small" onclick="closeShareCard()">关闭</button>
+      </div>
+    </div>
+    <canvas id="shareCanvas" width="1600" height="960"></canvas>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const KW_LIST = [
+  ['TAUNT', '嘲讽'], ['DIVINE_SHIELD', '圣盾'], ['WINDFURY', '风怒'], ['REBORN', '复生'],
+  ['VENOMOUS', '烈毒'], ['POISONOUS', '剧毒'], ['STEALTH', '潜行'], ['CLEAVE', '顺劈'],
+];
+const KW_MAP = Object.fromEntries(KW_LIST);
+
+let USE_ART = localStorage.getItem('sherlock_art') !== '0';
+let SOURCES = [];
+let REPLAY = null;
+let CUR_IDX = 0;
+let ORIG_ROUND = null;
+let MY_BOARD = [];
+let OPP_BOARD = [];
+let MY_HAND = [];
+let TECH_CARDS = [];
+let HERO_POWERS = [];
+let MY_HP_OVR = false;
+let OPP_HP_OVR = false;
+let BASE_RES = null;
+let CUR_RES = null;
+let SELECTED = null;
+let DRAG = null;
+let searchTimer = null;
+let shotMaxH = 360;
+
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.style.display = 'none', 2600);
+}
+function clone(x) { return JSON.parse(JSON.stringify(x)); }
+function artUrl(baseId) {
+  const id = (baseId || '').replace(/_G$/, '');
+  return id ? `https://art.hearthstonejson.com/v1/256x/${id}.jpg` : '';
+}
+function updateArtBtn() {
+  $('artToggle').className = USE_ART ? 'toggle-on' : '';
+  $('artToggle').textContent = USE_ART ? '🖼️ 原版卡图: 开' : '🖼️ 原版卡图: 关';
+}
+function toggleArt() {
+  USE_ART = !USE_ART;
+  localStorage.setItem('sherlock_art', USE_ART ? '1' : '0');
+  updateArtBtn();
+  renderBoard('my'); renderBoard('opp'); renderHand();
+}
+
+function barHtml(r) {
+  if (!r || r.status !== 'done') return `<div style="width:100%;background:#2b243c;color:var(--muted)">${r && r.error ? r.error : '等待计算'}</div>`;
+  const w = r.win * 100, t = r.tie * 100, l = r.loss * 100;
+  return `
+    <div class="seg-w" style="width:${w}%">${w >= 11 ? `胜 ${w.toFixed(0)}%` : ''}</div>
+    <div class="seg-t" style="width:${t}%">${t >= 11 ? `平 ${t.toFixed(0)}%` : ''}</div>
+    <div class="seg-l" style="width:${l}%">${l >= 11 ? `负 ${l.toFixed(0)}%` : ''}</div>`;
+}
+function metricsHtml(r) {
+  if (!r || r.status !== 'done') return '<span>暂无模拟结果</span>';
+  const notes = (r.notes || []).length ? `<span style="color:var(--gold)">⚠ ${r.notes.join(' · ')}</span>` : '';
+  return `
+    <span>胜 <b>${(r.win*100).toFixed(1)}%</b></span>
+    <span>平 <b>${(r.tie*100).toFixed(1)}%</b></span>
+    <span>负 <b>${(r.loss*100).toFixed(1)}%</b></span>
+    <span>期望打 <b>${r.avg_dealt.toFixed(1)}</b> / 承伤 <b>${r.avg_taken.toFixed(1)}</b></span>
+    <span>致死 我<b>${(r.lethal_loss*100).toFixed(0)}%</b> · 敌<b>${(r.lethal_win*100).toFixed(0)}%</b></span>
+    <span>${r.n}次 / ${r.elapsed_ms}ms</span>
+    ${r.unknown_cards ? `<span style="color:var(--gold)">未识别:${r.unknown_cards}</span>` : ''}
+    ${notes}`;
+}
+
+function renderResults() {
+  $('baseBar').innerHTML = barHtml(BASE_RES);
+  $('baseMetrics').innerHTML = metricsHtml(BASE_RES);
+  $('curBar').innerHTML = barHtml(CUR_RES);
+  $('curMetrics').innerHTML = metricsHtml(CUR_RES);
+  if (ORIG_ROUND) {
+    const outMap = { win: `实际胜 (+${ORIG_ROUND.actual_dmg})`, loss: `实际负 (-${ORIG_ROUND.actual_dmg})`, tie: '实际平局', unknown: '' };
+    const faTxt = ORIG_ROUND.first_attacker === 0 ? '我先手' : (ORIG_ROUND.first_attacker === 1 ? '敌先手' : '随机先手');
+    $('baseNote').textContent = `${faTxt} · ${outMap[ORIG_ROUND.actual_outcome] || ''}`;
+  }
+  if (BASE_RES && CUR_RES && BASE_RES.status === 'done' && CUR_RES.status === 'done') {
+    const dw = (CUR_RES.win - BASE_RES.win) * 100;
+    const cls = dw > 0.2 ? 'delta-pos' : (dw < -0.2 ? 'delta-neg' : '');
+    const sign = dw >= 0 ? '+' : '';
+    $('curDelta').innerHTML = `<span class="${cls}">胜率变化 ${sign}${dw.toFixed(1)}%</span>`;
+  } else {
+    $('curDelta').textContent = '';
+  }
+}
+
+function renderTimeline() {
+  if (!REPLAY) return;
+  $('matchTitle').textContent = REPLAY.title;
+  $('matchMeta').textContent = `最终 #${REPLAY.placement || '?'} · 共 ${REPLAY.rounds.length} 轮战斗 · 解析 ${REPLAY.parse_ms || 0}ms`;
+  $('timeline').innerHTML = REPLAY.rounds.map((rd, idx) => {
+    const bs = rd.baseline_sim || {};
+    const w = (bs.win || 0) * 100, t = (bs.tie || 0) * 100, l = (bs.loss || 0) * 100;
+    const outCls = rd.actual_outcome === 'win' ? 'out-win' : (rd.actual_outcome === 'loss' ? 'out-loss' : 'out-tie');
+    const outTxt = rd.actual_outcome === 'win' ? `胜+${rd.actual_dmg}` : (rd.actual_outcome === 'loss' ? `负-${rd.actual_dmg}` : (rd.actual_outcome === 'tie' ? '平' : ''));
+    return `
+      <div class="rd-pill ${idx === CUR_IDX ? 'active' : ''}" onclick="selectRound(${idx})">
+        <div class="rd-top"><span>R${rd.round_idx} T${rd.turn}</span><span class="${outCls}">${outTxt}</span></div>
+        <div class="rd-opp" title="${rd.opp_hero_zh}">vs ${rd.opp_hero_zh}</div>
+        <div class="mini-bar"><div class="seg-w" style="width:${w}%"></div><div class="seg-t" style="width:${t}%"></div><div class="seg-l" style="width:${l}%"></div></div>
+      </div>`;
+  }).join('');
+}
+
+function renderBoard(side) {
+  const arr = side === 'my' ? MY_BOARD : OPP_BOARD;
+  const el = $(side === 'my' ? 'myBoard' : 'oppBoard');
+  if (!arr.length) {
+    el.innerHTML = `<div class="empty-hint">空场（可在下方「手牌」「对策卡」或「全卡库」添加随从）</div>`;
+    return;
+  }
+  el.innerHTML = arr.map((m, i) => {
+    const isSel = SELECTED && SELECTED.side === side && SELECTED.idx === i;
+    const kws = (m.keywords || []).map(k => `<span class="kw-chip">${KW_MAP[k] || k}</span>`).join('');
+    const art = USE_ART ? `<div class="m-art-wrap"><img class="m-art" loading="lazy" src="${artUrl(m.baseId || m.cardId)}" alt="" onerror="this.parentElement.style.display='none'" /></div>` : '';
+    return `
+      <div class="mcard ${m.golden ? 'golden' : ''} ${isSel ? 'selected' : ''}"
+           draggable="true"
+           data-side="${side}" data-idx="${i}"
+           onclick="selectUnit('${side}', ${i})"
+           ondragstart="onDragStart(event,'${side}',${i})"
+           ondragover="onDragOver(event)"
+           ondragleave="onDragLeave(event)"
+           ondrop="onDrop(event,'${side}',${i})">
+        <div class="m-top">
+          <span class="m-slot">#${i+1}</span>
+          <span>${m.golden ? '✨金 ' : ''}${'★'.repeat(Math.min(m.tier || 1, 6))}</span>
+        </div>
+        ${art}
+        <div class="m-name">${m.name_zh || m.baseId}</div>
+        <div class="m-kws">${kws}</div>
+        <div class="m-stats"><span class="atk">⚔ ${m.atk}</span><span class="hp">❤ ${m.hp}</span></div>
+        <div class="m-acts" onclick="event.stopPropagation()">
+          <button onclick="moveUnit('${side}',${i},-1)" ${i===0?'disabled':''}>◀</button>
+          <button onclick="moveUnit('${side}',${i},1)" ${i===arr.length-1?'disabled':''}>▶</button>
+          <button onclick="removeUnit('${side}',${i})" style="color:var(--red)">×</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function renderEditor() {
+  if (!SELECTED) {
+    $('editorSide').textContent = '点上方任意随从开始微调';
+    $('editorBody').innerHTML = '还没选中随从～点一下敌我棋盘里的任意卡片就能改攻血、切换金色或开关关键词。';
+    return;
+  }
+  const arr = SELECTED.side === 'my' ? MY_BOARD : OPP_BOARD;
+  const m = arr[SELECTED.idx];
+  if (!m) { SELECTED = null; return renderEditor(); }
+  $('editorSide').textContent = `${SELECTED.side === 'my' ? '我方' : '敌方'} #${SELECTED.idx + 1} · ${m.name_zh}`;
+  const kwBtns = KW_LIST.map(([k, zh]) => {
+    const on = (m.keywords || []).includes(k);
+    return `<button class="${on ? 'on' : ''}" onclick="toggleKw('${k}')">${zh}</button>`;
+  }).join('');
+  $('editorBody').innerHTML = `
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+      <label class="ctrl-grp">攻 <input type="number" min="0" value="${m.atk}" onchange="editStat('atk', this.value)" /></label>
+      <label class="ctrl-grp">血 <input type="number" min="1" value="${m.hp}" onchange="editStat('hp', this.value)" /></label>
+      <button class="${m.golden ? 'gold' : ''}" onclick="toggleGolden()">${m.golden ? '✨ 金色' : '普通'}</button>
+      <button class="small" onclick="dupUnit()">复制一张</button>
+      <button class="small" style="color:var(--red)" onclick="removeUnit('${SELECTED.side}',${SELECTED.idx})">删除</button>
+    </div>
+    <div class="kw-toggle">${kwBtns}</div>`;
+}
+
+function renderTechCards() {
+  $('techStrip').innerHTML = TECH_CARDS.map((t, i) => `
+    <button class="tech" title="${t.name_zh} (${t.atk}/${t.hp}) — ${t.tip}" onclick="addTechToHand(${i})">
+      + ${t.short_label} <span style="opacity:.75;font-weight:400">${t.atk}/${t.hp}</span>
+    </button>`).join('');
+}
+
+function addTechToHand(idx) {
+  const t = TECH_CARDS[idx];
+  if (!t) return;
+  if (MY_HAND.length >= 12) { toast('手牌栏已经塞得很满啦（最多 12 张测试牌）～'); return; }
+  MY_HAND.push({
+    cardId: t.baseId, baseId: t.baseId, name_zh: t.name_zh,
+    type: 'minion', atk: t.atk, hp: t.hp, tier: t.tier,
+    golden: false, keywords: [...(t.keywords || [])], _isTech: true,
+  });
+  renderHand();
+  toast(`已把「${t.name_zh}」放进手牌～点「+上场」或「测全手牌替补」试试！`);
+}
+
+function renderHand() {
+  $('handMeta').textContent = `${MY_HAND.length} 张随从`;
+  if (!MY_HAND.length) {
+    $('handStrip').innerHTML = `<span style="color:var(--muted);font-size:12.5px">当前手牌为空～点上面 4 个金色「对策卡」按钮立刻塞一张进来！</span>`;
+    return;
+  }
+  $('handStrip').innerHTML = MY_HAND.map((h, i) => `
+    <div class="h-chip ${h._isTech ? 'tech-card' : ''}">
+      ${USE_ART ? `<span class="h-thumb-wrap"><img class="h-thumb" loading="lazy" src="${artUrl(h.baseId || h.cardId)}" alt="" onerror="this.parentElement.style.display='none'" /></span>` : ''}
+      <span>${h.golden ? '✨' : ''}${h.name_zh} <b>${h.atk}/${h.hp}</b></span>
+      <button class="small primary" onclick="addFromHand(${i})">+上场</button>
+      <button class="small" style="color:var(--red);padding:3px 6px" onclick="removeFromHand(${i})">×</button>
+    </div>`).join('');
+}
+
+function removeFromHand(i) { MY_HAND.splice(i, 1); renderHand(); }
+function selectUnit(side, idx) { SELECTED = { side, idx }; renderBoard('my'); renderBoard('opp'); renderEditor(); }
+function editStat(k, v) {
+  if (!SELECTED) return;
+  const arr = SELECTED.side === 'my' ? MY_BOARD : OPP_BOARD;
+  arr[SELECTED.idx][k] = Math.max(k === 'hp' ? 1 : 0, parseInt(v || 0, 10));
+  renderBoard(SELECTED.side); runSim();
+}
+function toggleGolden() {
+  if (!SELECTED) return;
+  const m = (SELECTED.side === 'my' ? MY_BOARD : OPP_BOARD)[SELECTED.idx];
+  m.golden = !m.golden;
+  renderBoard(SELECTED.side); renderEditor(); runSim();
+}
+function toggleKw(kw) {
+  if (!SELECTED) return;
+  const m = (SELECTED.side === 'my' ? MY_BOARD : OPP_BOARD)[SELECTED.idx];
+  m.keywords = m.keywords || [];
+  if (m.keywords.includes(kw)) m.keywords = m.keywords.filter(x => x !== kw);
+  else m.keywords.push(kw);
+  renderBoard(SELECTED.side); renderEditor(); runSim();
+}
+function dupUnit() {
+  if (!SELECTED) return;
+  const arr = SELECTED.side === 'my' ? MY_BOARD : OPP_BOARD;
+  if (arr.length >= 7) { toast('场上最多 7 只随从哦～'); return; }
+  arr.splice(SELECTED.idx + 1, 0, clone(arr[SELECTED.idx]));
+  renderBoard(SELECTED.side); runSim();
+}
+function moveUnit(side, idx, delta) {
+  const arr = side === 'my' ? MY_BOARD : OPP_BOARD;
+  const ni = idx + delta;
+  if (ni < 0 || ni >= arr.length) return;
+  [arr[idx], arr[ni]] = [arr[ni], arr[idx]];
+  if (SELECTED && SELECTED.side === side) SELECTED.idx = ni;
+  renderBoard(side); renderEditor(); runSim();
+}
+function removeUnit(side, idx) {
+  const arr = side === 'my' ? MY_BOARD : OPP_BOARD;
+  arr.splice(idx, 1);
+  if (SELECTED && SELECTED.side === side) SELECTED = null;
+  renderBoard(side); renderEditor(); runSim();
+}
+function onDragStart(e, side, idx) { DRAG = { side, idx }; e.dataTransfer.effectAllowed = 'move'; }
+function onDragOver(e) { e.preventDefault(); e.currentTarget.classList.add('drag-over'); }
+function onDragLeave(e) { e.currentTarget.classList.remove('drag-over'); }
+function onDrop(e, side, toIdx) {
+  e.preventDefault(); e.currentTarget.classList.remove('drag-over');
+  if (!DRAG || DRAG.side !== side || DRAG.idx === toIdx) return;
+  const arr = side === 'my' ? MY_BOARD : OPP_BOARD;
+  const [unit] = arr.splice(DRAG.idx, 1);
+  arr.splice(toIdx, 0, unit);
+  DRAG = null;
+  if (SELECTED && SELECTED.side === side) SELECTED.idx = toIdx;
+  renderBoard(side); renderEditor(); runSim();
+}
+
+function addFromHand(handIdx) {
+  const h = MY_HAND[handIdx];
+  if (!h) return;
+  if (MY_BOARD.length >= 7) { toast('我方已满 7 只，先删一只腾位置，或直接点「测全手牌替补」～'); return; }
+  MY_BOARD.push(clone(h));
+  renderBoard('my'); runSim(); toast(`已将「${h.name_zh}」加入我方推演`);
+}
+function addFromCatalog(side, item) {
+  const arr = side === 'my' ? MY_BOARD : OPP_BOARD;
+  if (arr.length >= 7) { toast(`${side === 'my' ? '我方' : '敌方'}已满 7 只～`); return; }
+  arr.push({
+    cardId: item.baseId, baseId: item.baseId, name_zh: item.name_zh,
+    type: 'minion', atk: item.atk, hp: item.hp, tier: item.tier,
+    golden: false, keywords: [...(item.keywords || [])],
+  });
+  renderBoard(side); runSim();
+}
+
+function setFirstAtk(val) {
+  $('firstAtk').value = val;
+  document.querySelectorAll('#faPills button').forEach(b => {
+    const k = b.getAttribute('data-fa');
+    b.className = (k === val) ? (`active ${val === '0' ? 'my' : (val === '1' ? 'opp' : '')}`) : '';
+  });
+  runSim();
+}
+function syncFaPills(val) {
+  $('firstAtk').value = val;
+  document.querySelectorAll('#faPills button').forEach(b => {
+    const k = b.getAttribute('data-fa');
+    b.className = (k === val) ? (`active ${val === '0' ? 'my' : (val === '1' ? 'opp' : '')}`) : '';
+  });
+}
+
+function buildSnap() {
+  const faSel = $('firstAtk').value;
+  let fa = ORIG_ROUND.first_attacker;
+  let useRand = false;
+  if (faSel === '0') fa = 0;
+  else if (faSel === '1') fa = 1;
+  else if (faSel === 'rand') { fa = null; useRand = true; }
+  const isPre = $('snapMode').value === 'pre';
+  return {
+    turn: ORIG_ROUND.turn,
+    my_tier: ORIG_ROUND.my_tier,
+    opp_tier: ORIG_ROUND.opp_tier,
+    my_hp: ORIG_ROUND.my_hp,
+    my_armor: ORIG_ROUND.my_armor,
+    opp_hp: ORIG_ROUND.opp_hp,
+    opp_armor: ORIG_ROUND.opp_armor,
+    my_hero_power: $('myHpSelect') ? $('myHpSelect').value : (ORIG_ROUND.my_hero_power || ''),
+    opp_hero_power: $('oppHpSelect') ? $('oppHpSelect').value : (ORIG_ROUND.opp_hero_power || ''),
+    my_hp_override: MY_HP_OVR,
+    opp_hp_override: OPP_HP_OVR,
+    force_pre_start: isPre,
+    my_astral_count: parseInt($('myAstral').value || 0, 10),
+    opp_astral_count: parseInt($('oppAstral').value || 0, 10),
+    first_attacker: fa,
+    use_random_first: useRand,
+    my_board: MY_BOARD,
+    opp_board: OPP_BOARD,
+  };
+}
+
+function selectRound(idx) {
+  if (!REPLAY || !REPLAY.rounds[idx]) return;
+  CUR_IDX = idx;
+  ORIG_ROUND = REPLAY.rounds[idx];
+  SELECTED = null;
+  $('snapMode').value = 'post';
+  syncFaPills('orig');
+  $('optPanel').style.display = 'none';
+  resetRound(false);
+  renderTimeline();
+}
+function syncHpDropdowns() {
+  const known = new Set(HERO_POWERS.map(h => h.id));
+  const myVal = (ORIG_ROUND && known.has(ORIG_ROUND.my_hero_power || '')) ? (ORIG_ROUND.my_hero_power || '') : '';
+  const oppVal = (ORIG_ROUND && known.has(ORIG_ROUND.opp_hero_power || '')) ? (ORIG_ROUND.opp_hero_power || '') : '';
+  if ($('myHpSelect')) $('myHpSelect').value = myVal;
+  if ($('oppHpSelect')) $('oppHpSelect').value = oppVal;
+}
+function onHpChange(side) {
+  if (side === 'my') MY_HP_OVR = true;
+  else OPP_HP_OVR = true;
+  const sel = $(side === 'my' ? 'myHpSelect' : 'oppHpSelect');
+  const txt = sel.options[sel.selectedIndex]?.textContent || '';
+  toast(`已切换${side === 'my' ? '我方' : '敌方'}战斗技能：${txt}`);
+  runSim();
+}
+
+function resetRound(doSim = true) {
+  if (!ORIG_ROUND) return;
+  const pre = $('snapMode').value === 'pre';
+  MY_HP_OVR = false; OPP_HP_OVR = false;
+  syncHpDropdowns();
+  MY_BOARD = clone(pre ? (ORIG_ROUND.pre_my_board || ORIG_ROUND.my_board) : ORIG_ROUND.my_board);
+  OPP_BOARD = clone(pre ? (ORIG_ROUND.pre_opp_board || ORIG_ROUND.opp_board) : ORIG_ROUND.opp_board);
+  MY_HAND = clone((ORIG_ROUND.my_hand || []).filter(h => h.type !== 'spell'));
+  $('myAstral').value = pre ? (ORIG_ROUND.pre_my_astral || 0) : (ORIG_ROUND.my_astral_count || 0);
+  $('oppAstral').value = pre ? (ORIG_ROUND.pre_opp_astral || 0) : (ORIG_ROUND.opp_astral_count || 0);
+  $('oppHeader').textContent = `敌方阵容 · vs ${ORIG_ROUND.opp_hero_zh} (${ORIG_ROUND.opp_tier}本)`;
+  $('oppHpMeta').textContent = `血量 ${ORIG_ROUND.opp_hp}${ORIG_ROUND.opp_armor ? `+${ORIG_ROUND.opp_armor}` : ''}`;
+  $('myHeader').textContent = `我方阵容 · ${ORIG_ROUND.my_hero_zh} (${ORIG_ROUND.my_tier}本)`;
+  $('myHpMeta').textContent = `血量 ${ORIG_ROUND.my_hp}${ORIG_ROUND.my_armor ? `+${ORIG_ROUND.my_armor}` : ''}`;
+  BASE_RES = ORIG_ROUND.baseline_sim || null;
+  CUR_RES = BASE_RES;
+  renderBoard('my'); renderBoard('opp'); renderEditor(); renderHand(); renderResults();
+  if (doSim) runSim();
+}
+function switchSnapMode() { resetRound(true); }
+
+async function runSim() {
+  if (!ORIG_ROUND) return;
+  $('parseStatus').textContent = '模拟中…';
+  const n = parseInt($('simN').value || 1000, 10);
+  const r = await fetch('/api/sherlock/sim', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ snap: buildSnap(), n }),
+  });
+  CUR_RES = await r.json();
+  $('parseStatus').textContent = `模拟完成 · ${CUR_RES.elapsed_ms || 0}ms`;
+  renderResults();
+}
+
+async function runOptimize() {
+  if (!ORIG_ROUND || MY_BOARD.length < 2) { toast('至少需要 2 只我方随从才能优化站位～'); return; }
+  const btn = $('optBtn');
+  btn.disabled = true; btn.textContent = '穷举中…';
+  try {
+    const r = await fetch('/api/sherlock/optimize_pos', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ snap: buildSnap(), n_final: parseInt($('simN').value || 1000, 10) }),
+    });
+    const data = await r.json();
+    if (data.error) { toast('优化失败：' + data.error); return; }
+    $('optPanel').style.display = 'block';
+    $('optTitle').textContent = '🏆 最优站位 Top 5';
+    const dw = (data.delta_win || 0) * 100;
+    $('optMeta').textContent = `${data.mode} · 共试 ${data.tested_count} 种 · ${data.elapsed_ms}ms · 最优 ${dw >= 0 ? '+' : ''}${dw.toFixed(1)}%`;
+    window._OPT_TOP = data.top5 || [];
+    $('optList').innerHTML = window._OPT_TOP.map((it, idx) => {
+      const names = it.board.map(m => m.name_zh).join(' → ');
+      const res = it.result || {};
+      return `
+        <div class="opt-row" onclick="applyOpt(${idx})">
+          <div style="display:flex;justify-content:space-between;font-weight:700;font-size:12.5px">
+            <span>#${idx + 1} · 胜 ${(res.win*100).toFixed(1)}% · 平 ${(res.tie*100).toFixed(1)}% · 负 ${(res.loss*100).toFixed(1)}%</span>
+            <span style="color:var(--gold)">点击套用</span>
+          </div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:3px">${names}</div>
+        </div>`;
+    }).join('');
+    if (data.best_board) {
+      MY_BOARD = clone(data.best_board);
+      CUR_RES = data.best_result;
+      renderBoard('my'); renderResults();
+      toast(`已自动套用最优站位（胜率 ${dw >= 0 ? '+' : ''}${dw.toFixed(1)}%）！`);
+    }
+  } finally {
+    btn.disabled = false; btn.textContent = '✨ 最优站位';
+  }
+}
+
+async function runEvalHand() {
+  if (!ORIG_ROUND) return;
+  if (!MY_HAND.length) { toast('手牌里还没有随从哦～先点上方金色「对策卡」按钮塞一张吧！'); return; }
+  const btn = $('handEvalBtn');
+  btn.disabled = true; btn.textContent = '测替补中…';
+  try {
+    const r = await fetch('/api/sherlock/eval_hand', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ snap: buildSnap(), hand: MY_HAND, n_final: parseInt($('simN').value || 1000, 10) }),
+    });
+    const data = await r.json();
+    if (data.error) { toast('评估失败：' + data.error); return; }
+    $('optPanel').style.display = 'block';
+    $('optTitle').textContent = '🃏 手牌替补价值 Top 8（含对策卡）';
+    $('optMeta').textContent = `共测 ${data.tested_count} 种替补 · ${data.elapsed_ms}ms`;
+    window._OPT_TOP = data.top8 || [];
+    $('optList').innerHTML = window._OPT_TOP.map((it, idx) => {
+      const res = it.result || {};
+      const dw = (it.delta_win || 0) * 100;
+      const cls = dw > 0.2 ? 'delta-pos' : (dw < -0.2 ? 'delta-neg' : '');
+      return `
+        <div class="opt-row" onclick="applyOpt(${idx})">
+          <div style="display:flex;justify-content:space-between;font-weight:700;font-size:12.5px;gap:6px">
+            <span>#${idx + 1} · ${it.desc}</span>
+            <span class="${cls}">${dw >= 0 ? '+' : ''}${dw.toFixed(1)}%</span>
+          </div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:3px">
+            胜 ${(res.win*100).toFixed(1)}% · 平 ${(res.tie*100).toFixed(1)}% · 负 ${(res.loss*100).toFixed(1)}% · 打血 ${res.avg_dealt.toFixed(1)} / 承伤 ${res.avg_taken.toFixed(1)}
+          </div>
+        </div>`;
+    }).join('') || '<div style="color:var(--muted);font-size:12.5px">没有可比较的新方案～</div>';
+    toast(`手牌替补评估完成（共试 ${data.tested_count} 种方案）！`);
+  } finally {
+    btn.disabled = false; btn.textContent = '🃏 测全手牌替补';
+  }
+}
+
+function applyOpt(idx) {
+  const it = (window._OPT_TOP || [])[idx];
+  if (!it) return;
+  MY_BOARD = clone(it.board);
+  CUR_RES = it.result;
+  renderBoard('my'); renderResults();
+  toast('已套用该阵容～');
+}
+
+/* Interactive SVG-Arrow Step-by-Step Replay Theater */
+let TH_FRAMES = [];
+let TH_IDX = 0;
+let TH_TIMER = null;
+let TH_DATA = null;
+
+async function openReplayTheater(outcome) {
+  if (!ORIG_ROUND) { toast('先选一个回合再播放回放哦～'); return; }
+  $('rpHint').textContent = '正在从 2,000 局确定性模拟中抓取样本…';
+  try {
+    const r = await fetch('/api/sherlock/replay_outcome', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ snap: buildSnap(), outcome, n: 2000 }),
+    });
+    const data = await r.json();
+    if (!data.found || !data.frames || !data.frames.length) {
+      const zh = outcome === 'win' ? '胜利' : (outcome === 'tie' ? '平局' : '惨败');
+      $('rpHint').textContent = `在 2,000 局内未出现「${zh}」样本（胜 ${(data.win*100).toFixed(1)}% / 平 ${(data.tie*100).toFixed(1)}% / 负 ${(data.loss*100).toFixed(1)}%）`;
+      toast(`这 2,000 局里没有出现「${zh}」，试试调一下站位或换张对策卡！`);
+      return;
+    }
+    TH_DATA = data;
+    TH_FRAMES = data.frames;
+    TH_IDX = 0;
+    const lblMap = { win: '🏆 奇迹胜利回放', tie: '⚖ 平局回放', loss: '💀 惨败回放' };
+    const pct = (outcome === 'win' ? data.win : (outcome === 'tie' ? data.tie : data.loss)) * 100;
+    $('thTitle').textContent = `${lblMap[outcome]} · ${ORIG_ROUND.my_hero_zh} vs ${ORIG_ROUND.opp_hero_zh}`;
+    $('thMeta').textContent = `命中第 #${data.matched_trial + 1} / ${data.n} 局 · 该结果概率 ${pct.toFixed(1)}% · 结算伤害 ${data.damage} · ${TH_FRAMES.length} 帧 (${data.elapsed_ms}ms)`;
+    $('thOppLbl').textContent = `敌方 · ${ORIG_ROUND.opp_hero_zh} (${ORIG_ROUND.opp_tier}本)`;
+    $('thMyLbl').textContent = `我方 · ${ORIG_ROUND.my_hero_zh} (${ORIG_ROUND.my_tier}本)`;
+    $('thScrub').max = Math.max(0, TH_FRAMES.length - 1);
+    $('rpHint').textContent = `已抓到第 #${data.matched_trial + 1} 局（共 ${TH_FRAMES.length} 帧 · ${data.elapsed_ms}ms）`;
+    $('theaterModal').style.display = 'flex';
+    thRender();
+    thStart();
+  } catch (e) {
+    $('rpHint').textContent = '回放请求失败：' + e.message;
+  }
+}
+
+function closeTheater() { thStop(); $('theaterModal').style.display = 'none'; }
+function thStop() { if (TH_TIMER) { clearInterval(TH_TIMER); TH_TIMER = null; } $('thPlayBtn').textContent = '▶ 自动播放'; }
+function thStart() {
+  thStop();
+  const spd = parseInt($('thSpeed').value || 1100, 10);
+  $('thPlayBtn').textContent = '⏸ 暂停';
+  TH_TIMER = setInterval(() => {
+    if (TH_IDX < TH_FRAMES.length - 1) { TH_IDX++; thRender(); }
+    else thStop();
+  }, spd);
+}
+function thTogglePlay() { if (TH_TIMER) thStop(); else { if (TH_IDX >= TH_FRAMES.length - 1) TH_IDX = 0; thStart(); } }
+function thStep(d) { thStop(); TH_IDX = Math.max(0, Math.min(TH_FRAMES.length - 1, TH_IDX + d)); thRender(); }
+function thJump(i) { thStop(); TH_IDX = Math.max(0, Math.min(TH_FRAMES.length - 1, i)); thRender(); }
+
+function thCardHtml(m, role, isNew) {
+  const cls = `th-card ${m.golden ? 'golden' : ''} ${role === 'atk' ? 'is-atk' : (role === 'def' ? 'is-def' : (isNew ? 'is-new' : ''))}`;
+  const badge = role === 'atk' ? `<span class="th-badge atk">⚔ 进攻</span>` : (role === 'def' ? `<span class="th-badge def">🎯 被撞</span>` : '');
+  const kws = (m.keywords || []).map(k => `<span class="kw-chip">${KW_MAP[k] || k}</span>`).join('');
+  const art = USE_ART ? `<div class="th-art-wrap"><img class="th-art" src="${artUrl(m.baseId)}" alt="" onerror="this.parentElement.style.display='none'" /></div>` : '';
+  return `
+    <div class="${cls}" data-eid="${m.eid}">
+      ${badge}
+      ${art}
+      <div class="th-name" title="${m.name_zh}">${m.golden ? '✨' : ''}${m.name_zh}</div>
+      <div class="m-kws" style="justify-content:center">${kws}</div>
+      <div class="th-stats"><span class="atk">⚔${m.atk}</span><span class="hp">❤${m.hp}</span></div>
+    </div>`;
+}
+
+function thRender() {
+  if (!TH_FRAMES.length) return;
+  const fr = TH_FRAMES[TH_IDX];
+  const prevFr = TH_IDX > 0 ? TH_FRAMES[TH_IDX - 1] : null;
+  const nextFr = TH_IDX < TH_FRAMES.length - 1 ? TH_FRAMES[TH_IDX + 1] : null;
+  // Highlight the attack happening *from* the current board state toward next frame (so arrow points at live pre-death minions!)
+  const pendingAtk = (nextFr && nextFr.attacks && nextFr.attacks.length) ? nextFr.attacks[0] : null;
+  const atkEid = pendingAtk ? pendingAtk[0] : -1;
+  const defEid = pendingAtk ? pendingAtk[1] : -1;
+  const prevEids = new Set();
+  if (prevFr) for (const side of prevFr.boards) for (const m of side) prevEids.add(m.eid);
+
+  const oppArr = (fr.boards && fr.boards[1]) || [];
+  const myArr = (fr.boards && fr.boards[0]) || [];
+  $('thOppRow').innerHTML = oppArr.length
+    ? oppArr.map(m => thCardHtml(m, m.eid === atkEid ? 'atk' : (m.eid === defEid ? 'def' : ''), prevFr && !prevEids.has(m.eid))).join('')
+    : '<div class="empty-hint" style="min-height:90px">敌方已清空！</div>';
+  $('thMyRow').innerHTML = myArr.length
+    ? myArr.map(m => thCardHtml(m, m.eid === atkEid ? 'atk' : (m.eid === defEid ? 'def' : ''), prevFr && !prevEids.has(m.eid))).join('')
+    : '<div class="empty-hint" style="min-height:90px">我方已清空！</div>';
+
+  $('thScrub').value = TH_IDX;
+  $('thStepTxt').textContent = `${TH_IDX + 1} / ${TH_FRAMES.length}`;
+
+  // Clear crisp Chinese narration
+  const lines = [];
+  if (TH_IDX === 0) lines.push('🟢 战斗开始前初始阵型');
+  if (fr.log && fr.log.length) lines.push(...fr.log.slice(-3));
+  if (pendingAtk) {
+    const allM = [...myArr, ...oppArr];
+    const am = allM.find(x => x.eid === atkEid);
+    const dm = allM.find(x => x.eid === defEid);
+    if (am && dm) lines.push(`➡️ 下一步攻击：${am.name_zh}(${am.atk}/${am.hp}) 撞向 ${dm.name_zh}(${dm.atk}/${dm.hp})`);
+  } else if (TH_IDX === TH_FRAMES.length - 1 && TH_DATA) {
+    const wtxt = TH_DATA.winner === 0 ? `🏆 我方胜利！打脸 ${TH_DATA.damage} 点伤害` : (TH_DATA.winner === 1 ? `💀 敌方胜利！承伤 ${TH_DATA.damage} 点` : '⚖ 双方平局！');
+    lines.push(wtxt);
+  }
+  $('thLog').innerHTML = lines.map(s => `<div>${s}</div>`).join('') || '…';
+
+  // Draw glowing SVG arrow after layout settles
+  requestAnimationFrame(() => drawTheaterArrow(atkEid, defEid));
+}
+
+function drawTheaterArrow(atkEid, defEid) {
+  const svg = $('thSvg');
+  if (!svg) return;
+  if (atkEid < 0 || defEid < 0) { svg.innerHTML = ''; return; }
+  const stage = $('thStage').getBoundingClientRect();
+  const aEl = $('thStage').querySelector(`[data-eid="${atkEid}"]`);
+  const dEl = $('thStage').querySelector(`[data-eid="${defEid}"]`);
+  if (!aEl || !dEl) { svg.innerHTML = ''; return; }
+  const ar = aEl.getBoundingClientRect();
+  const dr = dEl.getBoundingClientRect();
+  const x1 = ar.left + ar.width / 2 - stage.left;
+  const y1 = ar.top + (ar.top > dr.top ? 8 : ar.height - 8) - stage.top;
+  const x2 = dr.left + dr.width / 2 - stage.left;
+  const y2 = dr.top + (dr.top > ar.top ? 8 : dr.height - 8) - stage.top;
+  const mx = (x1 + x2) / 2;
+  const my = (y1 + y2) / 2;
+  const cx = mx + (y2 - y1) * 0.08;
+  svg.setAttribute('viewBox', `0 0 ${stage.width} ${stage.height}`);
+  svg.innerHTML = `
+    <defs>
+      <marker id="atkHead" markerWidth="11" markerHeight="11" refX="8" refY="5.5" orient="auto">
+        <path d="M0,0 L11,5.5 L0,11 L2.8,5.5 Z" fill="#ffd166" />
+      </marker>
+      <filter id="glow"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    </defs>
+    <path d="M ${x1} ${y1} Q ${cx} ${my} ${x2} ${y2}" fill="none" stroke="#ff5c77" stroke-width="6" stroke-linecap="round" opacity="0.55" filter="url(#glow)"/>
+    <path d="M ${x1} ${y1} Q ${cx} ${my} ${x2} ${y2}" fill="none" stroke="#ffd166" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="10 6" marker-end="url(#atkHead)" filter="url(#glow)"/>`;
+}
+
+window.addEventListener('resize', () => {
+  if ($('theaterModal').style.display === 'flex') thRender();
+});
+
+/* Screenshot import dock */
+function toggleShotDock() {
+  const d = $('shotDock');
+  d.style.display = (d.style.display === 'block') ? 'none' : 'block';
+}
+function loadShotFile(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    $('shotDock').style.display = 'block';
+    $('shotPreview').src = ev.target.result;
+    $('shotPreviewWrap').style.display = 'block';
+    toast('已载入截图！对照图片从下方「全卡库」/「对策卡」摆好即可秒算胜率～');
+  };
+  reader.readAsDataURL(file);
+}
+$('shotInput').addEventListener('change', e => loadShotFile(e.target.files[0]));
+$('shotDrop').addEventListener('dragover', e => { e.preventDefault(); e.currentTarget.classList.add('drag'); });
+$('shotDrop').addEventListener('dragleave', e => e.currentTarget.classList.remove('drag'));
+$('shotDrop').addEventListener('drop', e => { e.preventDefault(); e.currentTarget.classList.remove('drag'); loadShotFile(e.dataTransfer.files[0]); });
+window.addEventListener('paste', e => {
+  const items = (e.clipboardData || {}).items || [];
+  for (const it of items) {
+    if (it.type && it.type.startsWith('image/')) {
+      loadShotFile(it.getAsFile());
+      break;
+    }
+  }
+});
+function adjustShotHeight(d) {
+  shotMaxH = Math.max(180, Math.min(820, shotMaxH + d));
+  $('shotPreview').style.maxHeight = `${shotMaxH}px`;
+}
+function clearShot() { $('shotPreview').src = ''; $('shotPreviewWrap').style.display = 'none'; }
+function startBlankScenario() {
+  ORIG_ROUND = {
+    round_idx: 1, turn: 10, my_hero_zh: '自定义我方', opp_hero_zh: '自定义敌方',
+    my_tier: 5, opp_tier: 5, my_hp: 30, my_armor: 0, opp_hp: 30, opp_armor: 0,
+    first_attacker: null, my_board: [], opp_board: [], my_hand: [],
+    pre_my_board: [], pre_opp_board: [], my_astral_count: 0, opp_astral_count: 0,
+    actual_outcome: 'unknown', actual_dmg: 0, baseline_sim: null,
+  };
+  MY_BOARD = []; OPP_BOARD = []; MY_HAND = [];
+  BASE_RES = null; CUR_RES = null;
+  $('matchTitle').textContent = '📸 截图自定义推演场景';
+  $('matchMeta').textContent = '自由添加随从即可开始计算';
+  renderBoard('my'); renderBoard('opp'); renderHand(); renderResults();
+  toast('已切换到空盘自定义场景！');
+}
+
+/* Shareable 2x HiDPI PNG Comparison Report Card */
+function roundRectCanvas(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function drawBarCanvas(ctx, x, y, w, h, res) {
+  ctx.save();
+  roundRectCanvas(ctx, x, y, w, h, 10); ctx.clip();
+  ctx.fillStyle = '#14111d'; ctx.fillRect(x, y, w, h);
+  if (res && res.status === 'done') {
+    const ww = w * res.win, tw = w * res.tie, lw = w * res.loss;
+    ctx.fillStyle = '#4ee39a'; ctx.fillRect(x, y, ww, h);
+    ctx.fillStyle = '#9da3b8'; ctx.fillRect(x + ww, y, tw, h);
+    ctx.fillStyle = '#ff6b81'; ctx.fillRect(x + ww + tw, y, lw + 2, h);
+    ctx.font = 'bold 20px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#0e1015'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (res.win >= 0.11) ctx.fillText(`胜 ${(res.win*100).toFixed(0)}%`, x + ww/2, y + h/2);
+    if (res.tie >= 0.11) ctx.fillText(`平 ${(res.tie*100).toFixed(0)}%`, x + ww + tw/2, y + h/2);
+    if (res.loss >= 0.11) ctx.fillText(`负 ${(res.loss*100).toFixed(0)}%`, x + ww + tw + lw/2, y + h/2);
+  }
+  ctx.restore();
+}
+function drawBoardCanvas(ctx, x, y, w, title, arr, borderCol) {
+  ctx.font = 'bold 22px "Microsoft YaHei", sans-serif'; ctx.fillStyle = '#f4f0fb'; ctx.textAlign = 'left';
+  ctx.fillText(title, x, y);
+  const cy = y + 18;
+  const gap = 12;
+  const cw = Math.floor((w - gap * 6) / 7);
+  const ch = 158;
+  arr.slice(0, 7).forEach((m, i) => {
+    const cx = x + i * (cw + gap);
+    roundRectCanvas(ctx, cx, cy, cw, ch, 12);
+    ctx.fillStyle = '#231e32'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = m.golden ? '#f5c451' : borderCol; ctx.stroke();
+    ctx.fillStyle = '#a69cc2'; ctx.font = 'bold 16px "Microsoft YaHei", sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText(`#${i+1}  ${'★'.repeat(Math.min(m.tier||1,6))}`, cx + 10, cy + 26);
+    ctx.fillStyle = '#f4f0fb'; ctx.font = 'bold 18px "Microsoft YaHei", sans-serif';
+    const nm = (m.name_zh || m.baseId).slice(0, 8);
+    ctx.fillText(nm, cx + 10, cy + 60);
+    const kws = (m.keywords || []).map(k => KW_MAP[k] || k).slice(0, 3).join(' ');
+    ctx.fillStyle = '#6cc2ff'; ctx.font = '14px "Microsoft YaHei", sans-serif';
+    ctx.fillText(kws || '—', cx + 10, cy + 92);
+    ctx.font = 'bold 22px "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = '#ffbe55'; ctx.textAlign = 'left'; ctx.fillText(`⚔${m.atk}`, cx + 10, cy + 136);
+    ctx.fillStyle = '#ff7b8b'; ctx.textAlign = 'right'; ctx.fillText(`❤${m.hp}`, cx + cw - 10, cy + 136);
+  });
+}
+function openShareCard() {
+  if (!ORIG_ROUND) { toast('先选一个回合再生成对比长图哦～'); return; }
+  const cv = $('shareCanvas');
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, '#23193b'); g.addColorStop(1, '#110f19');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  // Header
+  ctx.fillStyle = '#b896ff'; ctx.font = 'bold 26px "Microsoft YaHei", sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('🔍 事后福尔摩斯 · 酒馆战棋复盘实证卡', 48, 60);
+  ctx.fillStyle = '#f4f0fb'; ctx.font = 'bold 34px "Microsoft YaHei", sans-serif';
+  ctx.fillText(`T${ORIG_ROUND.turn} · ${ORIG_ROUND.my_hero_zh} vs ${ORIG_ROUND.opp_hero_zh}`, 48, 108);
+  ctx.fillStyle = '#a69cc2'; ctx.font = '20px "Microsoft YaHei", sans-serif'; ctx.textAlign = 'right';
+  ctx.fillText(new Date().toLocaleString('zh-CN'), W - 48, 60);
+  if (BASE_RES && CUR_RES && BASE_RES.status === 'done' && CUR_RES.status === 'done') {
+    const dw = (CUR_RES.win - BASE_RES.win) * 100;
+    ctx.fillStyle = dw >= 0 ? '#4ee39a' : '#ff6b81'; ctx.font = 'bold 32px "Microsoft YaHei", sans-serif';
+    ctx.fillText(`推演 Δ胜率 ${dw >= 0 ? '+' : ''}${dw.toFixed(1)}%`, W - 48, 108);
+  }
+
+  // Dual win-rate bars
+  roundRectCanvas(ctx, 48, 140, 730, 160, 16);
+  ctx.fillStyle = '#1b1726'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#3a3154'; ctx.stroke();
+  ctx.fillStyle = '#a69cc2'; ctx.font = 'bold 22px "Microsoft YaHei", sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('📜 原局基线', 72, 180);
+  drawBarCanvas(ctx, 72, 200, 682, 46, BASE_RES);
+  if (BASE_RES && BASE_RES.status === 'done') {
+    ctx.fillStyle = '#d8d2ea'; ctx.font = '18px "Microsoft YaHei", sans-serif';
+    ctx.fillText(`胜 ${(BASE_RES.win*100).toFixed(1)}% · 平 ${(BASE_RES.tie*100).toFixed(1)}% · 负 ${(BASE_RES.loss*100).toFixed(1)}%  |  打 ${BASE_RES.avg_dealt.toFixed(1)} / 承伤 ${BASE_RES.avg_taken.toFixed(1)}  |  ${BASE_RES.n}次`, 72, 276);
+  }
+
+  roundRectCanvas(ctx, 822, 140, 730, 160, 16);
+  ctx.fillStyle = '#1b1726'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#b896ff'; ctx.stroke();
+  ctx.fillStyle = '#f5c451'; ctx.font = 'bold 22px "Microsoft YaHei", sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('🧪 当前推演结果', 846, 180);
+  drawBarCanvas(ctx, 846, 200, 682, 46, CUR_RES);
+  if (CUR_RES && CUR_RES.status === 'done') {
+    ctx.fillStyle = '#f4f0fb'; ctx.font = '18px "Microsoft YaHei", sans-serif';
+    ctx.fillText(`胜 ${(CUR_RES.win*100).toFixed(1)}% · 平 ${(CUR_RES.tie*100).toFixed(1)}% · 负 ${(CUR_RES.loss*100).toFixed(1)}%  |  打 ${CUR_RES.avg_dealt.toFixed(1)} / 承伤 ${CUR_RES.avg_taken.toFixed(1)}  |  ${CUR_RES.n}次`, 846, 276);
+  }
+
+  drawBoardCanvas(ctx, 48, 360, W - 96, `敌方阵容 · ${ORIG_ROUND.opp_hero_zh} (${ORIG_ROUND.opp_tier}本)`, OPP_BOARD, '#ff6b81');
+  drawBoardCanvas(ctx, 48, 600, W - 96, `我方推演阵容 · ${ORIG_ROUND.my_hero_zh} (${ORIG_ROUND.my_tier}本)`, MY_BOARD, '#4ee39a');
+
+  ctx.fillStyle = '#7e7399'; ctx.font = '19px "Microsoft YaHei", sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('100% 只读 Power.log + 本地 Rust TavernGym 蒙特卡洛模拟 · 猫娘副驾 事后福尔摩斯', W / 2, H - 36);
+  $('shareModal').style.display = 'flex';
+}
+function closeShareCard() { $('shareModal').style.display = 'none'; }
+function downloadShareCard() {
+  const a = document.createElement('a');
+  a.download = `sherlock_T${ORIG_ROUND?.turn || 0}_${Date.now()}.png`;
+  a.href = $('shareCanvas').toDataURL('image/png');
+  a.click();
+  toast('高清 PNG 对比长图已下载～');
+}
+async function copyShareCard() {
+  try {
+    const blob = await new Promise(res => $('shareCanvas').toBlob(res, 'image/png'));
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    toast('已复制到剪贴板！直接 Ctrl+V 发群里终结对线～');
+  } catch (e) {
+    toast('浏览器限制了剪贴板写入，请点「💾 下载 PNG」哦～');
+  }
+}
+
+function debounceSearch() { clearTimeout(searchTimer); searchTimer = setTimeout(searchCatalog, 180); }
+async function searchCatalog() {
+  const q = $('catSearch').value.trim();
+  const tier = parseInt($('catTier').value || 0, 10);
+  const r = await fetch(`/api/sherlock/catalog?q=${encodeURIComponent(q)}&tier=${tier}`);
+  const items = await r.json();
+  window._CAT = items;
+  $('catList').innerHTML = items.map((it, i) => `
+    <div class="cat-row">
+      <div style="min-width:0;flex:1">
+        <b>${it.tier}本 · ${it.name_zh}</b> <span style="color:var(--muted)">(${it.atk}/${it.hp})</span>
+      </div>
+      <div style="display:flex;gap:4px">
+        <button class="small primary" onclick="addFromCatalog('my', window._CAT[${i}])">+我方</button>
+        <button class="small" onclick="addFromCatalog('opp', window._CAT[${i}])">+敌方</button>
+      </div>
+    </div>`).join('') || '<div style="color:var(--muted);font-size:12.5px;padding:6px">没找到匹配的随从～</div>';
+}
+
+async function loadSources() {
+  const r = await fetch('/api/sherlock/sources');
+  SOURCES = await r.json();
+  $('sourceSelect').innerHTML = SOURCES.map(s => {
+    const tag = s.cached ? ` [已存·${s.rounds}轮]` : ` [${s.size_mb}MB]`;
+    return `<option value="${s.id}">${s.name} · ${s.time}${tag}</option>`;
+  }).join('');
+  if (SOURCES.length) loadSelected(false);
+}
+async function loadSelected(force) {
+  const sid = $('sourceSelect').value;
+  if (!sid) return;
+  $('parseStatus').textContent = force ? '正在重新解析 Power.log + 基线模拟…' : '正在加载对局时间轴…';
+  const r = await fetch(`/api/sherlock/load?id=${encodeURIComponent(sid)}&force=${force ? 1 : 0}`);
+  const data = await r.json();
+  if (data.error) { $('parseStatus').textContent = '加载失败：' + data.error; return; }
+  REPLAY = data;
+  $('parseStatus').textContent = `就绪（共 ${data.rounds.length} 轮战斗）`;
+  renderTimeline();
+  if (data.rounds.length) selectRound(data.rounds.length - 1);
+}
+async function saveCustom() {
+  if (!ORIG_ROUND) return;
+  const title = prompt('给这份自定义复盘起个名字：', `${ORIG_ROUND.my_hero_zh} T${ORIG_ROUND.turn} vs ${ORIG_ROUND.opp_hero_zh}`);
+  if (!title) return;
+  const rd = clone(ORIG_ROUND);
+  rd.my_board = clone(MY_BOARD);
+  rd.opp_board = clone(OPP_BOARD);
+  rd.my_hand = clone(MY_HAND);
+  rd.baseline_sim = CUR_RES;
+  const r = await fetch('/api/sherlock/save', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, hero_zh: ORIG_ROUND.my_hero_zh, placement: REPLAY?.placement || 0, rounds: [rd] }),
+  });
+  const res = await r.json();
+  if (res.id) { toast(`已保存：${res.title}`); loadSources(); }
+}
+
+async function initTech() {
+  const [rt, rh] = await Promise.all([
+    fetch('/api/sherlock/tech_cards'),
+    fetch('/api/sherlock/hero_powers'),
+  ]);
+  TECH_CARDS = await rt.json();
+  HERO_POWERS = await rh.json();
+  const opts = HERO_POWERS.map(h => `<option value="${h.id}" title="${h.tip}">${h.name_zh}</option>`).join('');
+  if ($('myHpSelect')) $('myHpSelect').innerHTML = opts;
+  if ($('oppHpSelect')) $('oppHpSelect').innerHTML = opts;
+  syncHpDropdowns();
+  renderTechCards();
+}
+
+updateArtBtn();
+$('sourceSelect').addEventListener('change', () => loadSelected(false));
+initTech();
+loadSources();
+searchCatalog();
+</script>
+</body>
+</html>

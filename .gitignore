@@ -1,0 +1,26 @@
+# Personal Hearthstone logs, cached replays & local state
+replays/*.json
+*.log
+.neko_pet_pos.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Rust build artifacts (build locally with cargo)
+AutoTavern/target/
+*.pyd
+*.so
+*.dll
+*.pdb
+*.lib
+*.exp
+
+# Model weights (optional, never commit huge binaries)
+checkpoints/
+*.pt
+
+# OS
+.DS_Store
+Thumbs.db
